@@ -1,0 +1,199 @@
+/**
+ * TreeSidebar — 通用侧边栏树 CSS（js-treeview 暗色主题）
+ * ========================================================
+ * 与 treeSidebar.js 配套使用。所有使用 TreeSidebar 组件的页面统一引此 CSS。
+ * 页面可通过更具体的选择器覆盖宽度（如 .ot-sidebar { width: 400px; }）。
+ *
+ * 依赖 CSS 变量: --primary / --accent / --text / --text-dim / --border / --bg-deep / --bg-input
+ */
+
+/* ═══ 侧边栏布局 ═══ */
+.ot-sidebar {
+    width: 380px; min-width: 380px;
+    background: var(--bg-deep);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+    backdrop-filter: blur(12px);
+}
+
+.ot-sidebar-header {
+    padding: 0.8rem 1rem 0.5rem;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.08);
+    flex-shrink: 0;
+}
+
+.ot-sidebar-title {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text-dim); margin-bottom: 0.4rem; font-weight: 600;
+}
+
+/* ═══ 工具栏 ═══ */
+.sb-toolbar { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+
+.sb-toolbar .sb-btn, .ot-sidebar-title .sb-btn {
+    font-size: 0.85rem; padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(0, 212, 255, 0.06); color: var(--text-dim);
+    cursor: pointer; transition: all 0.15s; font-family: inherit; white-space: nowrap;
+}
+
+.sb-toolbar .sb-btn:hover, .ot-sidebar-title .sb-btn:hover {
+    border-color: var(--accent); color: var(--accent); background: rgba(0, 212, 255, 0.12);
+}
+
+.sb-toolbar .sb-btn.accent, .ot-sidebar-title .sb-btn.accent {
+    background: var(--border); border-color: var(--accent); color: var(--accent);
+}
+
+.sb-toolbar .sb-search {
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 0.85rem;
+    padding: 0.4rem 0.7rem; width: 100%; outline: none; font-family: inherit;
+}
+
+.sb-toolbar .sb-search:focus { border-color: var(--accent); }
+.sb-toolbar .sb-search::placeholder { color: var(--text-dim); opacity: 0.5; }
+
+/* ═══ 树容器 ═══ */
+.sb-tree-wrap {
+    flex: 1; overflow-y: auto; overflow-x: auto; padding: 0.5rem 0.8rem;
+}
+
+.sb-tree-wrap::-webkit-scrollbar { width: 5px; height: 5px; }
+.sb-tree-wrap::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.12); border-radius: 3px; }
+
+/* ═══ js-treeview 树样式 ═══ */
+.sb-tree-wrap .tree-leaf { position: relative; padding: 0; }
+
+/* 层级引导线：每层子级左侧加竖线，强化父子视觉层次 */
+.sb-tree-wrap .tree-child-leaves {
+    display: block;
+    margin-left: 9px;
+    padding-left: 16px;
+    border-left: 1px solid rgba(0, 212, 255, 0.14);
+}
+.sb-tree-wrap .tree-child-leaves.hidden { display: none; }
+
+.sb-tree-wrap .tree-leaf-content {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 12px; margin: 2px 0; border-radius: 8px; cursor: pointer;
+    transition: background 0.12s, box-shadow 0.12s; user-select: none;
+}
+
+.sb-tree-wrap .tree-leaf-content:hover { background: rgba(0, 212, 255, 0.08); }
+.sb-tree-wrap .tree-leaf-content.selected {
+    background: rgba(0, 212, 255, 0.14);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 折叠/展开按钮 → 三角 chevron（隐藏原生 +/− 文本） */
+.sb-tree-wrap .tree-expando {
+    position: relative;
+    width: 18px; height: 18px; min-width: 18px;
+    border-radius: 4px; cursor: pointer; flex-shrink: 0;
+    color: transparent; font-size: 0; line-height: 18px; text-align: center;
+    transition: background 0.12s;
+}
+
+.sb-tree-wrap .tree-expando::before {
+    content: '';
+    position: absolute; left: 50%; top: 50%;
+    width: 0; height: 0;
+    border-left: 5px solid var(--text-dim);
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    transform: translate(-42%, -50%);
+    transition: transform 0.15s, border-color 0.12s;
+}
+
+.sb-tree-wrap .tree-expando.expanded::before { transform: translate(-50%, -50%) rotate(90deg); }
+.sb-tree-wrap .tree-expando:hover { background: rgba(0, 212, 255, 0.15); }
+.sb-tree-wrap .tree-expando:hover::before { border-left-color: var(--accent); }
+.sb-tree-wrap .tree-expando.hidden { visibility: hidden; }
+
+.sb-tree-wrap .tree-leaf-text {
+    cursor: pointer; font-size: 0.95rem; color: var(--text); line-height: 1.5;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.sb-tree-wrap .tree-leaf-text:hover { color: var(--accent); }
+.sb-tree-wrap .tree-leaf-content.selected .tree-leaf-text { color: var(--accent); }
+
+/* ═══ 节点徽标 ═══ */
+.sb-tree-wrap .leaf-badges { display: flex; gap: 0.4rem; margin-left: auto; flex-shrink: 0; }
+
+.sb-tree-wrap .leaf-badge {
+    font-size: 0.7rem; padding: 0.2rem 0.65rem; border-radius: 999px; line-height: 1.5;
+    border: 1px solid var(--border); color: var(--text-dim); white-space: nowrap;
+}
+
+.sb-tree-wrap .leaf-badge.type  { border-color: rgba(0,212,255,0.25); color: var(--accent); }
+.sb-tree-wrap .leaf-badge.count { border-color: rgba(124,58,237,0.25); color: #a78bfa; }
+
+/* ═══ 状态信息（可选） ═══ */
+.ot-sidebar-footer {
+    padding: 0.5rem 1rem; border-top: 1px solid rgba(0, 212, 255, 0.08);
+    font-size: 0.68rem; color: var(--text-dim); flex-shrink: 0;
+    display: flex; align-items: center; gap: 0.5rem;
+}
+
+.ot-status-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #22c55e;
+    box-shadow: 0 0 6px rgba(34,197,94,0.5);
+}
+
+.ot-status-dot.offline { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,0.5); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   右侧详情面板（通用）
+   ═══════════════════════════════════════════════════════════════════ */
+.ot-main { flex: 1; overflow-y: auto; padding: 1.5rem; background: var(--bg-mid); }
+
+.ot-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-dim); font-size: 0.85rem; }
+.ot-placeholder .ico { font-size: 3rem; margin-bottom: 0.8rem; opacity: 0.3; }
+
+.ot-detail-header { margin-bottom: 1.2rem; }
+.ot-detail-header h1 { font-size: 1.3rem; color: var(--text); margin: 0 0 0.2rem; }
+.ot-detail-header .desc { color: var(--text-dim); font-size: 0.78rem; margin: 0; }
+.ot-detail-header .breadcrumb { font-size: 0.72rem; color: var(--text-dim); margin-bottom: 0.3rem; }
+.ot-detail-header .breadcrumb a { color: var(--accent); text-decoration: none; }
+
+/* 表单 */
+label { display: block; font-size: 0.72rem; color: var(--text-dim); margin-bottom: 0.15rem; }
+input, select, textarea { font-family: inherit; background: var(--bg-input); border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 0.4rem 0.6rem; font-size: 0.8rem; outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+/* 分区 */
+.ot-section { margin-bottom: 1.5rem; }
+.ot-section h3 { font-size: 0.85rem; color: var(--text); margin: 0 0 0.6rem; display: flex; align-items: center; gap: 0.4rem; }
+.ot-section h3 .dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; }
+.ot-section .hint { font-size: 0.68rem; color: var(--text-dim); font-weight: 400; }
+
+/* 表格 */
+.ot-table { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+.ot-table th { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); color: var(--text-dim); font-weight: 600; font-size: 0.68rem; text-transform: uppercase; }
+.ot-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid rgba(0, 212, 255, 0.06); color: var(--text); }
+.ot-table tr:hover td { background: rgba(0, 212, 255, 0.03); }
+
+/* 信息网格 */
+.ot-info { display: grid; grid-template-columns: 120px 1fr; gap: 0.4rem 0.8rem; font-size: 0.8rem; margin-bottom: 1.2rem; }
+.ot-info dt { color: var(--text-dim); }
+.ot-info dd { color: var(--text); margin: 0; }
+
+/* 操作按钮 */
+.ot-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.btn { font-size: 0.78rem; padding: 0.4rem 0.9rem; border-radius: 4px; border: 1px solid var(--border); background: rgba(0, 212, 255, 0.06); color: var(--text-dim); cursor: pointer; transition: all 0.15s; font-family: inherit; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-accent { background: var(--border); border-color: var(--accent); color: var(--accent); }
+.btn-danger { border-color: #ef4444; color: #ef4444; }
+.btn-sm { font-size: 0.7rem; padding: 0.2rem 0.5rem; }
+
+/* overlay 弹窗 */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: none; align-items: center; justify-content: center; }
+.overlay.open { display: flex; }
+.overlay-panel { background: var(--bg-modal); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; width: 520px; max-height: 80vh; overflow-y: auto; }
+.overlay-panel h2 { font-size: 1rem; color: var(--text); margin: 0 0 1rem; }
+
+/* 响应式 */
+@media (max-width: 1000px) { .ot-sidebar { width: 280px !important; min-width: 280px !important; } }
+@media (max-width: 640px) { .ot-sidebar { width: 100% !important; min-width: 100% !important; max-height: 45vh; } }

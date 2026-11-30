@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LangGraph Cluster{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='favicon.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}?v={{ app_version }}">
+    <link id="themeCss" rel="stylesheet" href="/static/css/main-light.css?v={{ app_version }}">
+    <script>
+        try {
+            var themeSession = JSON.parse(localStorage.getItem('ontol_session') || 'null');
+            if (themeSession && themeSession.user && themeSession.user.theme === '00') {
+                document.getElementById('themeCss').disabled = true;
+            }
+        } catch (_) {}
+    </script>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<script>
+    // ── 统一 session 读写 ──
+    window._ontol = {
+        getToken: function() {
+            try { var s = JSON.parse(localStorage.getItem('ontol_session') || 'null'); return (s && s.token) || ''; } catch(_) { return ''; }
+        },
+        getUser: function() {
+            try { var s = JSON.parse(localStorage.getItem('ontol_session') || 'null'); return (s && s.user) || null; } catch(_) { return null; }
+        },
+        saveUser: function(patch) {
+            var s = null;
+            try { s = JSON.parse(localStorage.getItem('ontol_session') || 'null'); } catch(_) { s = {token:'',user:{}}; }
+            if (!s) s = {token:'',user:{}};
+            if (!s.user) s.user = {};
+            for (var k in patch) { s.user[k] = patch[k]; }
+            localStorage.setItem('ontol_session', JSON.stringify(s));
+        },
+        // 字段类型编码→中文标签（全局，从后端常量加载）
+        dataTypeLabels: {},
+        // 统一状态编码→中文标签（全局，从后端常量加载）
+        // 同一编码在不同场景含义不同：00=待处理(cope)/待推理(inference), 01=推理中, 02=已推理, 03=已删除, 04=阻断, 05=推理完成
+        statusLabels: {},
+        // 审核状态编码→中文标签（对齐 audit_status_const.py：00=待审核/01=已通过/02=已驳回/03=已撤回/04=已取消）
+        auditStatusLabels: {},
+        // 审核主体编码→中文标签（对齐 audit_subject_const.py：00=人工/01=自动/02=人机协同/03=众包/04=专家）
+        auditSubjectLabels: {},
+        loadAllConstants: function() {
+            var self = this;
+            fetch('/api/v1/data-type-constants').then(function(r){return r.json();}).then(function(d){
+                // 原地更新（不替换引用），保证所有 var 引用指向同步生效
+                for (var k in d.attr_data_type)       { self.dataTypeLabels[k]    = d.attr_data_type[k]; }
+                for (var k in d.status_labels)         { self.statusLabels[k]      = d.status_labels[k]; }
+                for (var k in d.audit_status_labels)   { self.auditStatusLabels[k] = d.audit_status_labels[k]; }
+                for (var k in d.audit_subject_labels)  { self.auditSubjectLabels[k]= d.audit_subject_labels[k]; }
+            }).catch(function(){});
+        },
+        // 权限检查（前端无网络开销，读取 localStorage 中的 user.permissions + roles）
+        canDo: function(perm) {
+            var u = this.getUser();
+            if (!u) return false;
+            // SUPER_ADMIN / 超级管理员 → 全部放行
+            if (u.roles && u.roles.indexOf('SUPER_ADMIN') !== -1) return true;
+            if (u.permissions && u.permissions.indexOf('*') !== -1) return true;
+            return u.permissions && u.permissions.indexOf(perm) !== -1;
+        },
+        // 全局权限保护器 — 页面加载时自动隐藏无权限元素
+        // 用法：<button data-perm="user:add">新增</button>
+        //       无权限 → 自动 display:none
+        guardPerms: function() {
+            var self = this;
+            $('[data-perm]').each(function() {
+                var perm = $(this).attr('data-perm');
+                if (perm && !self.canDo(perm)) { $(this).hide(); }
+            });
+        },
+        // HTML 属性转义（全局通用，禁止各页面各自定义）
+        escHtml: function(s) { s = '' + (s == null ? '' : s); return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
+        // AJAX 封装（自动注入 token，返回 parsed JSON，错误自动 alert）
+        api: function(opts) {
+            opts = opts || {};
+            // 用 window._ontol.getToken() 显式取值，避免 this 被解构/回调改变导致 token 取空
+            var token = window._ontol.getToken();
+            var hdrs = { 'Content-Type': 'application/json' };
+            if (token) hdrs['Authorization'] = 'Bearer ' + token;
+            return $.ajax({
+                url: opts.url,
+                method: opts.method || 'GET',
+                headers: hdrs,
+                data: opts.data ? JSON.stringify(opts.data) : undefined,
+                success: opts.success,
+                error: opts.error || function(xhr) {
+                    var msg = '请求失败';
+                    try { msg = JSON.parse(xhr.responseText).detail || msg; } catch(e) {}
+                    if (!opts.silent) alert(msg);
+                }
+            });
+        }
+    };
+    // 页面加载时即获取全部动态常量（字段类型 + 副本状态 + 推理状态）
+    window._ontol.loadAllConstants();
+    // ── 全局兼容别名（页面内直接引用）──
+    var DATA_TYPE_LABEL = window._ontol.dataTypeLabels;
+    // [FEAT] 全局请求拦截：所有 /api/ 请求自动带上 Bearer token
+    //         覆盖 fetch + XMLHttpRequest，兼容 Grid.js / jQuery / 原生 fetch
+    (function() {
+        var _token = function() { return window._ontol.getToken(); };
+        // 401 统一跳登录页（登录接口本身的 401「密码错误」除外，避免登录页内死循环）
+        var _redirectLogin = function() {
+            if (window.location.pathname === '/login') return;
+            var cur = window.location.pathname + window.location.search;
+            window.location.href = '/login?redirect=' + encodeURIComponent(cur);
+        };
+        // ── fetch 拦截 ──
+        if (typeof window.fetch === 'function') {
+            var _fetch = window.fetch;
+            window.fetch = function(url, opts) {
+                opts = opts || {};
+                var urlStr = (typeof url === 'string') ? url : (url && url.url ? url.url : '');
+                var isApi = urlStr.indexOf('/api/') !== -1;
+                if (isApi) {
+                    var t = _token();
+                    if (t) {
+                        if (typeof url === 'string' || url instanceof Request) {
+                            // Request 对象不可变，统一转成普通 opts
+                            if (url instanceof Request) {
+                                opts.method = opts.method || url.method;
+                                if (url.headers) {
+                                    var h2 = {};
+                                    url.headers.forEach(function(v,k) { h2[k] = v; });
+                                    h2['Authorization'] = 'Bearer ' + t;
+                                    opts.headers = h2;
+                                }
+                                url = url.url;
+                            }
+                            if (!opts.headers) opts.headers = {};
+                            if (opts.headers instanceof Headers) {
+                                if (!opts.headers.has('Authorization')) opts.headers.set('Authorization', 'Bearer ' + t);
+                            } else if (!opts.headers.Authorization && !opts.headers.authorization) {
+                                opts.headers.Authorization = 'Bearer ' + t;
+                            }
+                        }
+                    }
+                }
+                return _fetch.call(window, url, opts).then(function(res) {
+                    if (res.status === 401 && urlStr.indexOf('/auth/login') === -1) { _redirectLogin(); }
+                    return res;
+                });
+            };
+        }
+        // ── XMLHttpRequest 拦截（jQuery $.ajax / Grid.js 底层都走这里） ──
+        var _XHR = window.XMLHttpRequest;
+        window.XMLHttpRequest = function() {
+            var xhr = new _XHR();
+            // 401 统一跳登录页（登录接口除外，避免登录页内死循环）
+            xhr.addEventListener('load', function() {
+                if (xhr.status === 401 && xhr._url && xhr._url.indexOf('/auth/login') === -1) { _redirectLogin(); }
+            });
+            var _open = xhr.open;
+            xhr.open = function(method, url) {
+                xhr._url = url;
+                return _open.apply(xhr, arguments);
+            };
+            // 包装 setRequestHeader，记录页面是否已手动注入 Authorization，避免 send 时重复叠加
+            var _setRequestHeader = xhr.setRequestHeader;
+            xhr.setRequestHeader = function(name, value) {
+                if (String(name).toLowerCase() === 'authorization') { xhr._hasAuth = true; }
+                return _setRequestHeader.apply(xhr, arguments);
+            };
+            var _send = xhr.send;
+            xhr.send = function(body) {
+                var isApi = xhr._url && xhr._url.indexOf('/api/') !== -1;
+                if (isApi) {
+                    var t = _token();
+                    if (t && !xhr._hasAuth) { xhr.setRequestHeader('Authorization', 'Bearer ' + t); }
+                }
+                return _send.call(xhr, body);
+            };
+            return xhr;
+        };
+        window.XMLHttpRequest.prototype = _XHR.prototype;
+    })();
+
+</script>
+    {% include "components/navbar.html" %}
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>OntoL &copy; 2026</p>
+    </footer>
+
+<script src="/static/components/jquery/jquery.min.js"></script>
+<script src="/static/js/navbar.js?v={{ app_version }}"></script>
+<script src="/static/pages-js/graph.js"></script>
+<script src="/static/components/treeview/js-treeview.js"></script>
+<script src="/static/components/treeSidebar/treeSidebar.js"></script>
+<script src="/static/components/typeFilterCard/typeFilterCard.js?v={{ app_version }}"></script>
+<script src="/static/js/ontology-constants.js"></script>
+<script>
+    // ── 全局权限守卫（jQuery 已加载）
+    //     页面中任何 <button data-perm="xxx:yyy"> 自动显隐
+    $(function() {
+        window._ontol.guardPerms();
+        // 监听后续动态插入的元素（Grid.js 渲染、AJAX 加载等）
+        if (typeof MutationObserver !== 'undefined') {
+            var _permObserver = new MutationObserver(function() { window._ontol.guardPerms(); });
+            _permObserver.observe(document.body, { childList: true, subtree: true });
+        }
+    });
+</script>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

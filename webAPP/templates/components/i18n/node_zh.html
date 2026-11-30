@@ -1,0 +1,31 @@
+{# ── 节点数据转化 — 中文 ── #}
+{% set i18n_node = {
+    # ── 节点类型 (M_*) ──
+    'M_ENTITY': '实体', 'M_SCENE': '场景', 'M_ACTOR': '行为主体',
+    'M_QUALITY': '数据质量', 'M_RULE': '规则', 'M_BEHAVIOR': '行为',
+    'M_EXCEPTION': '异常',
+    # ── 通用节点术语 ──
+    'node': '节点', 'entity': '实体', 'event': '事件',
+    'ontology': '本体', 'model': '模型', 'template': '模板', 'scene': '场景',
+    'actor': '行为主体', 'behavior': '行为', 'rule': '规则',
+    'exception': '异常', 'quality': '质量',
+    # ── 推理/推演 ──
+    'reasoning': '推理', 'inference': '推理', 'wargame': '推演',
+    'sandbox': '沙盘', 'cope': '副本', 'copy_version': '副本版本',
+    'graph': '图谱',
+    # ── 节点属性 ──
+    'snowflake_id': 'ID', 'source_id': '源ID',
+    'inference_state': '推理状态', 'copy_state': '副本状态',
+    'confidence': '置信度', 'ont_type': '本体类型',
+    'precondition': '前置条件', 'precondition_val': '前置条件结果',
+    'precondition_msg': '前置条件信息', 'execution': '执行动作',
+    'execution_val': '执行结果', 'execution_msg': '执行信息',
+    'impacted_by': '受到影响', 'impact_oneself': '自身行为', 'description': '描述',
+    'name': '名称', 'code': '编码', 'version': '版本',
+    'create_time': '创建时间', 'update_time': '修改时间',
+    # ── 推理状态 (inference_state / copy_state) ──
+    'state_00': '待处理', 'state_01': '推理中', 'state_02': '已推理',
+    'state_03': '已删除', 'state_04': '阻断/停止', 'state_06': '待触发',
+    'state_07': '触发中', 'state_08': '已触发', 'state_09': '触发失败',
+    'state_10': '禁用/不合法',
+} %}

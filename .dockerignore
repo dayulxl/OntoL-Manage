@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 虚拟环境
+.venv/
+venv/
+
+# 环境变量（含密钥，通过 compose environment 注入）
+.env
+config/.env
+
+# SQLite 运行时文件
+*.db-shm
+*.db-wal
+*.db-journal
+
+# 基础镜像不直接复制 ChromaDB 数据；离线打包脚本通过快照层写入镜像
+infrastructure/chromadb/data/
+
+# 上传文件
+infrastructure/storage/uploads/*
+
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 日志 / 临时
+*.log
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db

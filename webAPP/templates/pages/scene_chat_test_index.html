@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}定制化页面 - LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<style>
+main.container { max-width: none; height: calc(100vh - 60px); margin: 0; padding: 0; }
+footer { display: none; }
+.scene-test-index { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100%; min-height: 0; background: var(--bg-deep); }
+.scene-test-index-nav { min-height: 0; overflow-y: auto; border-right: 1px solid var(--border); background: var(--bg-sidebar); }
+.scene-test-index-heading { padding: 1rem; border-bottom: 1px solid var(--border); }
+.scene-test-index-heading h1 { margin: 0; font-size: 1rem; color: var(--text); }
+.scene-test-index-heading p { margin: .4rem 0 0; color: var(--text-dim); font-size: .74rem; line-height: 1.5; }
+.scene-test-index-list { padding: .5rem; }
+.scene-test-index-item { display: block; width: 100%; margin-bottom: .35rem; padding: .7rem; text-align: left; text-decoration: none; color: var(--text); border: 1px solid transparent; border-radius: 5px; }
+.scene-test-index-item:hover { border-color: rgba(0,212,255,.36); background: rgba(0,212,255,.07); }
+.scene-test-index-item strong, .scene-test-index-item span { display: block; }
+.scene-test-index-item strong { font-size: .8rem; }
+.scene-test-index-item span { margin-top: .2rem; color: var(--text-dim); font-size: .68rem; }
+.scene-test-index-main { min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-input); }
+.scene-test-index-frame { display:block; width:100%; height:100%; min-height:0; border:0; background:var(--bg-deep); }
+.scene-test-index-empty { width: min(560px, 100%); border-left: 3px solid var(--accent); padding: 1rem 1.2rem; background: var(--bg-card); }
+.scene-test-index-empty h2 { margin: 0; color: var(--text); font-size: 1rem; }
+.scene-test-index-empty p { margin: .5rem 0 0; color: var(--text-dim); font-size: .8rem; line-height: 1.6; }
+@media (max-width: 720px) { .scene-test-index { grid-template-columns: 1fr; grid-template-rows: 180px minmax(0, 1fr); } .scene-test-index-nav { border-right: 0; border-bottom: 1px solid var(--border); } .scene-test-index-list { display:flex; gap:.4rem; overflow-x:auto; } .scene-test-index-item { min-width: 180px; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="scene-test-index" data-page-ids='{{ scene_test_page_ids_json }}' data-active-scene-id="{{ active_scene_id }}">
+    <aside class="scene-test-index-nav" aria-label="场景选择">
+        <div class="scene-test-index-heading">
+            <h1>定制化页面</h1>
+            <p>每个场景使用独立 HTML 页面，选择后在右侧加载对应页面。</p>
+        </div>
+        <nav id="sceneTestIndexList" class="scene-test-index-list" aria-live="polite">正在加载场景...</nav>
+    </aside>
+    <section class="scene-test-index-main">
+        <iframe id="sceneTestFrame" class="scene-test-index-frame" title="定制化页面"></iframe>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/pages-js/scene_chat_test_index.js?v={{ app_version }}"></script>
+{% endblock %}

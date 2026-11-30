@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}本体驾驶舱 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.cockpit {
+  min-height: calc(100vh - 60px);
+  background:
+    radial-gradient(ellipse at 15% 10%, rgba(0,212,255,0.06), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(124,58,237,0.06), transparent 55%),
+    var(--bg-deep);
+  padding: 1.2rem 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+/* 网格背景纹理 */
+.cockpit::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* ── 顶栏 ── */
+.ck-header {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1.1rem; position: relative; z-index: 1;
+}
+.ck-title {
+  display: flex; align-items: center; gap: 0.6rem;
+  font-size: 1.35rem; font-weight: 800; letter-spacing: 1px;
+  background: linear-gradient(90deg, var(--accent), #a855f7);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.ck-title .ship { font-size: 1.5rem; -webkit-text-fill-color: initial; filter: drop-shadow(0 0 6px var(--primary-glow)); }
+.ck-clock {
+  margin-left: auto; font-family: 'Courier New', monospace;
+  font-size: 1.1rem; color: var(--accent); font-weight: 700;
+  text-shadow: 0 0 10px var(--primary-glow);
+}
+.ck-refresh {
+  padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border-glow); background: rgba(0,212,255,0.08);
+  color: var(--accent); font-size: 0.85rem; font-weight: 600;
+  transition: all 0.2s;
+}
+.ck-refresh:hover { background: rgba(0,212,255,0.18); box-shadow: 0 0 14px var(--primary-glow); }
+
+/* ── 三列主体 ── */
+.ck-grid {
+  display: grid; grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 1rem; position: relative; z-index: 1;
+}
+.ck-panel {
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg-card);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+}
+.ck-panel-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 700;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.ck-panel-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.ck-panel-head .tag { margin-left: auto; font-size: 0.65rem; color: var(--text-dim); font-weight: 400; }
+.ck-panel-body { padding: 1rem; max-height: 460px; overflow-y: auto; }
+
+/* ── 左：本体结构总览 (T-Box) ── */
+.tbox-canvas { display: flex; flex-direction: column; gap: 0.7rem; min-height: 320px; }
+.tbox-node {
+  position: relative; padding: 0.7rem 0.9rem; border-radius: 10px;
+  border: 1px solid var(--border-glow); background: rgba(0,212,255,0.04);
+  transition: all 0.25s; cursor: pointer;
+}
+.tbox-node:hover { transform: translateX(4px); box-shadow: 0 0 16px var(--primary-glow); }
+.tbox-node .tn-name { font-weight: 700; font-size: 0.92rem; color: var(--text); }
+.tbox-node .tn-type { font-size: 0.68rem; color: var(--accent); font-family: monospace; }
+.tbox-node .tn-cnt {
+  float: right; font-size: 0.75rem; color: var(--text-dim);
+  background: rgba(0,212,255,0.1); padding: 0.1rem 0.5rem; border-radius: 10px;
+}
+.tbox-node .tn-bar { height: 4px; border-radius: 2px; margin-top: 0.45rem; background: rgba(0,212,255,0.08); overflow: hidden; }
+.tbox-node .tn-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #a855f7); border-radius: 2px; transition: width 0.9s ease; }
+.tbox-empty { color: var(--text-dim); text-align: center; padding: 3rem 0; font-size: 0.85rem; }
+
+/* ── 中：实时业务监控 (KPI) ── */
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.kpi-card {
+  padding: 1rem; border-radius: 10px; border: 1px solid var(--border);
+  background: rgba(0,212,255,0.02); position: relative; overflow: hidden;
+}
+.kpi-card::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+.kpi-card .k-icon { font-size: 1.3rem; margin-bottom: 0.3rem; }
+.kpi-card .k-val {
+  font-size: 1.9rem; font-weight: 800; font-family: 'Courier New', monospace;
+  color: var(--text-hard); line-height: 1;
+}
+.kpi-card .k-label { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.25rem; }
+.kpi-card .k-trend { font-size: 0.72rem; margin-top: 0.3rem; color: var(--text-dim); }
+.kpi-card.warn .k-val { color: #f59e0b; text-shadow: 0 0 12px rgba(245,158,11,0.5); }
+.kpi-card.danger .k-val { color: #ef4444; text-shadow: 0 0 12px rgba(239,68,68,0.5); }
+.kpi-card.ok .k-val { color: #22c55e; text-shadow: 0 0 12px rgba(34,197,94,0.5); }
+/* 数字翻牌动画 */
+@keyframes flipIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.kpi-card .k-val { animation: flipIn 0.5s ease; }
+
+/* ── 右：智能推理预警 (事件流) ── */
+.alert-stream { display: flex; flex-direction: column; gap: 0.6rem; }
+.alert-item {
+  display: flex; gap: 0.6rem; padding: 0.65rem 0.8rem; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(0,0,0,0.15);
+  animation: slideIn 0.4s ease; position: relative;
+}
+@keyframes slideIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+.alert-item .a-time { font-size: 0.68rem; color: var(--text-dim); font-family: monospace; white-space: nowrap; }
+.alert-item .a-body { flex: 1; font-size: 0.82rem; color: var(--text); line-height: 1.4; }
+.alert-item .a-body .a-advice { font-size: 0.72rem; color: var(--text-dim); margin-top: 0.25rem; }
+.alert-item .a-level { width: 4px; border-radius: 2px; flex-shrink: 0; }
+.alert-item.red .a-level { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.alert-item.red { border-color: rgba(239,68,68,0.35); }
+.alert-item.yellow .a-level { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.alert-item.yellow { border-color: rgba(245,158,11,0.35); }
+.alert-item.blue .a-level { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
+.alert-item.blue { border-color: rgba(59,130,246,0.35); }
+/* 滚动事件流：新事件从顶部滑入 */
+.alert-stream .alert-item { animation: slideIn 0.5s ease; }
+
+/* ── 底部：实例全链路追溯 ── */
+.ck-tracer { margin-top: 1rem; position: relative; z-index: 1; }
+.tracer-bar { display: flex; gap: 0.6rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+.tracer-bar input {
+  flex: 1; padding: 0.55rem 0.9rem; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg-input); color: var(--text);
+  font-size: 0.9rem; outline: none; transition: border 0.2s;
+}
+.tracer-bar input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--primary-glow); }
+.tracer-bar .btn {
+  padding: 0.5rem 1.1rem; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border-glow); background: rgba(0,212,255,0.1);
+  color: var(--accent); font-weight: 600; font-size: 0.85rem; transition: all 0.2s;
+}
+.tracer-bar .btn:hover { background: rgba(0,212,255,0.2); box-shadow: 0 0 12px var(--primary-glow); }
+.tracer-result { padding: 1rem; min-height: 160px; }
+.trace-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.trace-node {
+  padding: 0.5rem 0.9rem; border-radius: 8px; font-size: 0.82rem;
+  border: 1px solid var(--border-glow); background: rgba(0,212,255,0.05);
+  color: var(--text); animation: flipIn 0.4s ease;
+}
+.trace-node .tn-t { display: block; font-size: 0.6rem; color: var(--accent); font-family: monospace; }
+.trace-edge {
+  font-size: 0.68rem; color: #a855f7; padding: 0.2rem 0.4rem;
+  background: rgba(168,85,247,0.1); border-radius: 6px;
+}
+.tracer-empty { color: var(--text-dim); text-align: center; padding: 2.5rem 0; font-size: 0.85rem; }
+
+@media (max-width: 1200px) {
+  .ck-grid { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cockpit">
+  <div class="ck-header">
+    <span class="ck-title"><span class="ship">🚢</span> 本体智能驾驶舱</span>
+    <span class="ck-clock" id="ckClock">--:--:--</span>
+    <button class="ck-refresh" onclick="Cockpit.refresh()">⟳ 刷新</button>
+  </div>
+
+  <div class="ck-grid">
+    <!-- 左：本体结构总览 -->
+    <div class="ck-panel">
+      <div class="ck-panel-head"><span class="dot"></span> 🕸️ 本体结构总览 <span class="tag">T-Box</span></div>
+      <div class="ck-panel-body">
+        <div class="tbox-canvas" id="tboxCanvas"><div class="tbox-empty">加载中...</div></div>
+      </div>
+    </div>
+
+    <!-- 中：实时业务监控 -->
+    <div class="ck-panel">
+      <div class="ck-panel-head"><span class="dot"></span> 📊 实时业务监控面板 <span class="tag">A-Box</span></div>
+      <div class="ck-panel-body">
+        <div class="kpi-grid" id="kpiGrid"><div class="tbox-empty">加载中...</div></div>
+      </div>
+    </div>
+
+    <!-- 右：智能推理预警 -->
+    <div class="ck-panel">
+      <div class="ck-panel-head"><span class="dot"></span> 🚨 智能推理预警中心 <span class="tag">Inference</span></div>
+      <div class="ck-panel-body">
+        <div class="alert-stream" id="alertStream"><div class="tbox-empty">加载中...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部：实例全链路追溯 -->
+  <div class="ck-panel ck-tracer">
+    <div class="ck-panel-head"><span class="dot"></span> 🔗 实例全链路追溯 <span class="tag">Instance Tracer</span></div>
+    <div class="tracer-bar">
+      <input id="traceInput" placeholder="输入实例名称 / 编码 / ID，如「商品」「SO-2026」" onkeydown="if(event.key==='Enter')Cockpit.trace()" />
+      <button class="btn" onclick="Cockpit.trace()">🔍 追溯</button>
+    </div>
+    <div class="tracer-result" id="tracerResult"><div class="tracer-empty">输入关键字开始追溯实例关系链</div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/pages-js/ontology_cockpit.js?v={{ app_version }}"></script>
+{% endblock %}

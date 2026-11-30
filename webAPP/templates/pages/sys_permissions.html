@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}权限管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.sp-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 1.5rem 2rem; }
+.sp-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; background: rgba(0,212,255,0.03); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; }
+.sp-toolbar input, .sp-toolbar select { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; outline: none; font-family: inherit; }
+.sp-toolbar input:focus, .sp-toolbar select:focus { border-color: var(--accent); }
+.sp-toolbar .spacer { flex: 1; }
+.sp-toolbar .btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: rgba(0,212,255,0.08); color: var(--accent); font-family: inherit; }
+.sp-toolbar .btn:hover { background: rgba(0,212,255,0.18); }
+.sp-toolbar .btn-add { background: var(--border); color: #fff; }
+
+.sp-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.sp-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.sp-table th { text-align: left; padding: 0.55rem 0.7rem; background: rgba(0,212,255,0.06); color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sp-table td { padding: 0.45rem 0.7rem; border-bottom: 1px solid rgba(0,212,255,0.06); color: var(--text); font-size: 0.78rem; white-space: nowrap; }
+.sp-table tr:hover td { background: rgba(0,212,255,0.03); }
+.sp-table .btn-sm { padding: 0.15rem 0.45rem; font-size: 0.7rem; border-radius: 3px; cursor: pointer; border: 1px solid var(--border); background: rgba(0,212,255,0.06); color: var(--text); font-family: inherit; margin: 0 2px; }
+.sp-table .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.sp-table .btn-sm.danger:hover { border-color: #ef4444; color: #ef4444; }
+.sp-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.68rem; font-weight: 600; }
+.sp-badge.action { background: rgba(0,212,255,0.1); color: var(--accent); }
+.sp-badge.menu { background: rgba(124,58,237,0.1); color: #a78bfa; }
+.sp-badge.sys { background: rgba(124,58,237,0.1); color: #a78bfa; }
+
+.sp-pager { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem; font-size: 0.78rem; color: var(--text-dim); }
+.sp-pager button { padding: 0.3rem 0.7rem; border: 1px solid var(--border); border-radius: 4px; background: rgba(0,212,255,0.04); color: var(--text); cursor: pointer; font-size: 0.75rem; font-family: inherit; }
+.sp-pager button:hover { border-color: var(--accent); color: var(--accent); }
+.sp-pager button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.sp-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.sp-modal-overlay.open { display: flex; }
+.sp-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 560px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.sp-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.sp-modal .form-group { margin-bottom: 0.8rem; }
+.sp-modal .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.sp-modal .form-group input, .sp-modal .form-group select, .sp-modal .form-group textarea { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.sp-modal .form-group textarea { resize: vertical; min-height: 50px; }
+.sp-modal .form-group input:focus, .sp-modal .form-group select:focus { border-color: var(--accent); }
+.sp-modal .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.sp-modal .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sp-modal .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+
+/* 操作复选框 */
+.sp-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.4rem; padding: 0.5rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; }
+.sp-action-grid label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: var(--text); cursor: pointer; text-transform: none; letter-spacing: 0; margin: 0; }
+.sp-action-grid label input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+.sp-code-preview { font-size: 0.72rem; color: var(--text-dim); background: var(--bg-input); padding: 0.3rem 0.5rem; border-radius: 4px; min-height: 1.2em; font-family: monospace; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sp-layout">
+  <div class="sp-toolbar">
+    <input type="text" id="spSearch" placeholder="搜索权限名/编码..." style="width:200px;" onkeydown="if(event.key==='Enter')doSearch()">
+    <select id="spModuleFilter" style="width:150px;" onchange="doSearch()">
+      <option value="">全部模块</option>
+    </select>
+    <select id="spTypeFilter" style="width:110px;" onchange="doSearch()">
+      <option value="">全部类型</option>
+      <option value="action">按钮</option>
+      <option value="menu">菜单</option>
+    </select>
+    <button class="btn btn-add" onclick="showForm()">+ 新增权限</button>
+    <span class="spacer"></span>
+    <span id="spTotal" style="font-size:0.75rem;color:var(--text-dim);"></span>
+  </div>
+
+  <div class="sp-table-wrap">
+    <table class="sp-table">
+      <thead><tr>
+        <th>权限名</th><th>编码</th><th>类型</th><th>模块</th><th>描述</th><th>系统</th><th style="width:120px;">操作</th>
+      </tr></thead>
+      <tbody id="spTbody"></tbody>
+    </table>
+  </div>
+  <div class="sp-pager" id="spPager"></div>
+</div>
+
+<!-- 编辑弹窗 -->
+<div class="sp-modal-overlay" id="spFormOverlay">
+  <div class="sp-modal">
+    <h3 id="spFormTitle">新增权限</h3>
+    <input type="hidden" id="spFormId">
+
+    <div class="form-group"><label>关联菜单</label>
+      <select id="spMenu" onchange="onMenuChange()">
+        <option value="">— 选择菜单 —</option>
+      </select>
+    </div>
+
+    <div class="form-group"><label>菜单权限（页面可见）</label>
+      <div class="sp-action-grid" style="grid-template-columns:1fr;">
+        <label><input type="checkbox" id="spMenuPerm" onchange="onActionChange()"> 可访问此菜单</label>
+      </div>
+    </div>
+
+    <div class="form-group"><label>操作权限（按钮级别，可多选）</label>
+      <div class="sp-action-grid" id="spActionGrid"></div>
+    </div>
+
+    <div class="form-group"><label>绑定角色（将生成的权限分配给这些角色）</label>
+      <div class="sp-action-grid" id="spRoleGrid" style="grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));"></div>
+    </div>
+
+    <div class="form-group"><label>生成编码预览</label>
+      <div class="sp-code-preview" id="spCodePreview"></div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('spFormOverlay')">取消</button>
+      <button class="btn-save" onclick="saveForm()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/sys/sys.js"></script>
+<script>
+var _page = 1, _pageSize = 20, _keyword = '', _module = '', _permType = '';
+var _moduleList = [];
+var _menuList = [];  // 所有菜单
+
+// ── 预设操作列表 ──
+var ACTIONS = [
+    { code: 'view',   name: '查看' },
+    { code: 'add',    name: '新增' },
+    { code: 'edit',   name: '编辑' },
+    { code: 'delete', name: '删除' },
+    { code: 'export', name: '导出' },
+    { code: 'assign', name: '分配' },
+    { code: 'approve',name: '审批' },
+    { code: 'upload', name: '上传' },
+];
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function apiGet(url) { return fetch(url,{headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPost(url,body) { return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPut(url,body) { return fetch(url,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiDel(url) { return fetch(url,{method:'DELETE',headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function doSearch() {
+    _keyword = document.getElementById('spSearch').value.trim();
+    _module = document.getElementById('spModuleFilter').value;
+    _permType = document.getElementById('spTypeFilter').value;
+    _page = 1; loadData();
+}
+
+// ── 菜单列表 ──
+function loadMenus() {
+    return apiGet('/api/v1/sys/menus?page=0&page_size=500').then(function(res) {
+        var d = res.data || res, rows = d.rows || [];
+        _menuList = rows;
+        var optHtml = rows.map(function(m) { return '<option value="' + m.id + '">' + escHtml(m.name) + ' (' + (m.path||'—') + ')</option>'; }).join('');
+        document.getElementById('spMenu').innerHTML = '<option value="">— 选择菜单 —</option>' + optHtml;
+        // 渲染操作复选框
+        var actHtml = '';
+        for (var i = 0; i < ACTIONS.length; i++) {
+            actHtml += '<label><input type="checkbox" value="' + ACTIONS[i].code + '" onchange="onActionChange()"> ' + ACTIONS[i].name + '</label>';
+        }
+        document.getElementById('spActionGrid').innerHTML = actHtml;
+    });
+}
+
+// ── 加载角色（供弹窗绑定） ──
+function loadRoles() {
+    return apiGet('/api/v1/sys/roles?page=0&page_size=200').then(function(res) {
+        var d = res.data || res, rows = d.rows || [];
+        var html = '';
+        for (var i = 0; i < rows.length; i++) {
+            html += '<label><input type="checkbox" value="' + rows[i].id + '"> ' + escHtml(rows[i].name) + '</label>';
+        }
+        document.getElementById('spRoleGrid').innerHTML = html;
+    });
+}
+
+// ── 菜单变化 → 更新编码预览 ──
+function onMenuChange() {
+    document.getElementById('spMenuPerm').checked = true;
+    onActionChange();
+}
+
+function onActionChange() {
+    var menuId = document.getElementById('spMenu').value;
+    if (!menuId) { document.getElementById('spCodePreview').textContent = '请先选择菜单'; return; }
+    var menu = null;
+    for (var i = 0; i < _menuList.length; i++) { if (_menuList[i].id === menuId) { menu = _menuList[i]; break; } }
+    var resource = menu ? (menu.path || menu.name).replace(/^\//, '').replace(/[\/-]/g, '.') : '?';
+    var codes = [];
+    if (document.getElementById('spMenuPerm').checked) { codes.push(resource + ':view (menu — 可访问菜单)'); }
+    var cbs = document.querySelectorAll('#spActionGrid input[type="checkbox"]:checked');
+    for (var i = 0; i < cbs.length; i++) { codes.push(resource + ':' + cbs[i].value + ' (action — ' + (ACTIONS.find(function(a){return a.code===cbs[i].value;})||{}).name || cbs[i].value + ')'); }
+    document.getElementById('spCodePreview').textContent = codes.length ? codes.join('\n') : '未勾选任何权限';
+}
+
+// ── 模块列表 ──
+function loadModules() {
+    return apiGet('/api/v1/sys/permissions?page=0&page_size=500').then(function(res) {
+        var d = res.data || res, rows = d.rows || [];
+        var seen = {}; _moduleList = [];
+        for (var i = 0; i < rows.length; i++) {
+            var m = (rows[i].module || '').trim();
+            if (m && !seen[m]) { seen[m] = true; _moduleList.push(m); }
+        }
+        _moduleList.sort();
+        var optHtml = _moduleList.map(function(m) { return '<option value="' + escHtml(m) + '">' + escHtml(m) + '</option>'; }).join('');
+        document.getElementById('spModuleFilter').innerHTML = '<option value="">全部模块</option>' + optHtml;
+    });
+}
+
+// ── 列表（不分页，一次拉全量）──
+function loadData() {
+    apiGet('/api/v1/sys/permissions?page=0&page_size=500').then(function(res) {
+        var d = res.data || res, rows = d.rows || [];
+        if (_keyword) rows = rows.filter(function(r){ return (r.name||'').toLowerCase().indexOf(_keyword)>=0 || (r.code||'').toLowerCase().indexOf(_keyword)>=0; });
+        if (_module) rows = rows.filter(function(r){ return (r.module||'') === _module; });
+        if (_permType) rows = rows.filter(function(r){ return r.perm_type === _permType; });
+        var html = '';
+        var permLabels = { action: '按钮', menu: '菜单' };
+        for (var i = 0; i < rows.length; i++) {
+            var p = rows[i];
+            var pt = p.perm_type || '';
+            var ptLabel = permLabels[pt] || pt;
+            var ptCls = pt === 'menu' ? 'menu' : 'action';
+            html += '<tr><td>' + escHtml(p.name) + '</td><td><code style="font-size:0.72rem;">' + escHtml(p.code) + '</code></td>';
+            html += '<td><span class="sp-badge ' + ptCls + '">' + escHtml(ptLabel) + '</span></td>';
+            html += '<td>' + escHtml(p.module || '') + '</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;">' + escHtml(p.description || '') + '</td>';
+            html += '<td>' + (p.is_system === '1' ? '<span class="sp-badge sys">系统</span>' : '') + '</td>';
+            html += '<td><button class="btn-sm" onclick="event.stopPropagation();editPerm(\'' + escHtml(p.id) + '\')">编辑</button>';
+            html += '<button class="btn-sm danger" onclick="event.stopPropagation();delItem(\'' + escHtml(p.id) + '\')">删除</button></td></tr>';
+        }
+        document.getElementById('spTbody').innerHTML = html;
+        document.getElementById('spTotal').textContent = '共 ' + rows.length + ' 条';
+        document.getElementById('spPager').innerHTML = '';
+    }).catch(function(e) { alert(e.message); });
+}
+
+function renderPager(total) {
+    var pages = Math.ceil(total / _pageSize) || 1;
+    var h = '<button ' + (_page <= 1 ? 'disabled' : '') + ' onclick="goPage(' + (_page - 1) + ')">上一页</button>';
+    h += '<span>' + _page + ' / ' + pages + '</span>';
+    h += '<button ' + (_page >= pages ? 'disabled' : '') + ' onclick="goPage(' + (_page + 1) + ')">下一页</button>';
+    document.getElementById('spPager').innerHTML = h;
+}
+function goPage(p) { _page = p; loadData(); }
+
+// ── 新增（菜单级联模式） ──
+function showForm() {
+    document.getElementById('spFormId').value = '';
+    document.getElementById('spFormTitle').textContent = '新增权限';
+    document.getElementById('spMenu').value = '';
+    document.getElementById('spMenuPerm').checked = false;
+    document.querySelectorAll('#spActionGrid input[type="checkbox"]').forEach(function(cb) { cb.checked = false; });
+    document.querySelectorAll('#spRoleGrid input[type="checkbox"]').forEach(function(cb) { cb.checked = false; });
+    document.getElementById('spCodePreview').textContent = '';
+    document.getElementById('spFormOverlay').classList.add('open');
+}
+
+// ── 编辑（单条权限，用旧表单兼容） ──
+function editPerm(id) {
+    apiGet('/api/v1/sys/permissions/' + id).then(function(p) {
+        p = p.data || p;
+        var name = prompt('权限名', p.name || '');
+        if (name == null) return;
+        var code = prompt('编码', p.code || '');
+        if (code == null) return;
+        apiPut('/api/v1/sys/permissions/' + id, {
+            name: name, code: code,
+            perm_type: p.perm_type, module: p.module, description: p.description
+        }).then(function() { loadModules().then(loadData); }).catch(function(e) { alert(e.message); });
+    });
+}
+
+// ── 保存（批量生成多条权限） ──
+function saveForm() {
+    var menuId = document.getElementById('spMenu').value;
+    if (!menuId) { alert('请选择关联菜单'); return; }
+
+    var menu = null;
+    for (var i = 0; i < _menuList.length; i++) { if (_menuList[i].id === menuId) { menu = _menuList[i]; break; } }
+    if (!menu) { alert('菜单未找到'); return; }
+
+    var module = menu.name;
+    var resource = (menu.path || menu.name).replace(/^\//, '').replace(/[\/-]/g, '.');
+
+    var tasks = [];
+
+    // 菜单可见权限
+    if (document.getElementById('spMenuPerm').checked) {
+        tasks.push(apiPost('/api/v1/sys/permissions', {
+            name: '查看' + module,
+            code: resource + ':view',
+            perm_type: 'menu',
+            module: module,
+            description: '可访问「' + module + '」菜单'
+        }));
+    }
+
+    // 操作权限
+    var cbs = document.querySelectorAll('#spActionGrid input[type="checkbox"]:checked');
+    for (var i = 0; i < cbs.length; i++) {
+        var act = ACTIONS.find(function(a) { return a.code === cbs[i].value; });
+        if (!act) continue;
+        tasks.push(apiPost('/api/v1/sys/permissions', {
+            name: act.name + module,
+            code: resource + ':' + act.code,
+            perm_type: 'action',
+            module: module,
+            description: '对「' + module + '」进行' + act.name + '操作'
+        }));
+    }
+
+    if (tasks.length === 0) { alert('请至少勾选一项权限'); return; }
+
+    // 收集选中角色
+    var roleCbs = document.querySelectorAll('#spRoleGrid input[type="checkbox"]:checked');
+    var roleIds = [];
+    for (var i = 0; i < roleCbs.length; i++) { roleIds.push(roleCbs[i].value); }
+
+    Promise.all(tasks).then(function(results) {
+        // results 是每个 apiPost 返回的 {code:200, data:{id:...}}
+        if (roleIds.length === 0) { closeModal('spFormOverlay'); loadModules().then(loadData); return; }
+
+        // 为每个创建的权限配角色
+        var bindTasks = [];
+        for (var i = 0; i < results.length; i++) {
+            var permId = (results[i].data || {}).id;
+            if (!permId) continue;
+            for (var j = 0; j < roleIds.length; j++) {
+                bindTasks.push(apiPost('/api/v1/sys/roles/' + roleIds[j] + '/permissions', {
+                    permission_ids: [permId]
+                }));
+            }
+        }
+        return Promise.all(bindTasks);
+    }).then(function() {
+        closeModal('spFormOverlay');
+        loadModules().then(loadData);
+    }).catch(function(e) { alert(e.message); });
+}
+
+function delItem(id) {
+    if (!confirm('确认删除该权限？')) return;
+    apiDel('/api/v1/sys/permissions/' + id).then(function() { loadModules().then(loadData); }).catch(function(e) { alert(e.message); });
+}
+
+// ── 启动 ──
+loadMenus().then(function() { loadRoles(); return loadModules(); }).then(loadData);
+</script>
+{% endblock %}

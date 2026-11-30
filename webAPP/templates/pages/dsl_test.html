@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}DSL 语言测试 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 1.5rem; min-height: calc(100vh - 60px); }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin-bottom: 1rem; }
+.card h3 { margin: 0 0 1rem; font-size: 0.95rem; color: var(--accent); }
+.row { display: flex; gap: 0.6rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
+.row input { flex: 1; min-width: 300px; padding: 0.55rem 0.7rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; font-family: "SF Mono","Fira Code",monospace; }
+.row textarea { flex: 1; min-width: 300px; min-height: 80px; padding: 0.55rem 0.7rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.78rem; font-family: "SF Mono","Fira Code",monospace; resize: vertical; }
+.row label { min-width: 90px; padding-top: 0.55rem; font-size: 0.78rem; color: var(--text-dim); }
+.btn { padding: 0.5rem 1.2rem; background: var(--accent); color: #000; border: none; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
+.btn:hover { opacity: 0.85; }
+.btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+.result { padding: 1rem; border-radius: 8px; font-family: "SF Mono","Fira Code",monospace; font-size: 0.82rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.result.ok { background: rgba(34,197,94,0.1); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+.result.err { background: rgba(239,68,68,0.1); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+.preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.4rem; }
+.preset-chip { padding: 0.35rem 0.7rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; font-size: 0.72rem; color: var(--text-dim); font-family: "SF Mono","Fira Code",monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preset-chip:hover { border-color: var(--accent); color: var(--text); }
+.docs { font-size: 0.75rem; color: var(--text-dim); line-height: 1.7; }
+.docs code { background: var(--bg-input); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.73rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <h2 style="color:var(--accent);margin-bottom:.3rem;">DSL 语言测试</h2>
+  <p style="font-size:.75rem;color:var(--text-dim);margin-bottom:1.5rem;">推理机表达式调试 — $ 节点引用 / 简单表达式 / 比较运算</p>
+
+  <div class="card">
+    <h3>DSL 表达式</h3>
+    <div class="row">
+      <label>表达式</label>
+      <input id="dslExpr" placeholder='$.attr(weight) > 700  或  weight > 700' autofocus>
+    </div>
+    <div class="row">
+      <label>节点属性</label>
+      <textarea id="dslProps" placeholder='{"weight": "740"}'></textarea>
+    </div>
+    <button class="btn" onclick="runDsl()">▶ 执行</button>
+    <button class="btn ghost" onclick="clearDsl()">清空</button>
+  </div>
+
+  <div id="dslResult" style="display:none;" class="card">
+    <h3>结果</h3>
+    <div id="dslResultBody" class="result ok"></div>
+  </div>
+
+  <div class="card">
+    <h3>预置示例（点击填入）</h3>
+    <div class="preset-grid" id="presets"></div>
+  </div>
+
+  <div class="card">
+    <h3>语法参考</h3>
+    <div class="docs">
+      <div style="margin-bottom:.5rem;"><strong>$ 当前节点引用</strong></div>
+      <div><code>$.attr(key)</code> — 读取属性 | <code>$.attr(*)</code> — 全部属性</div>
+      <div><code>$.attr(key) > N</code> — 数值比较 | <code>$.attr(key) != val</code> — 不等</div>
+      <div><code>$.count()</code> — 属性个数 | <code>$.sum(prop)</code> <code>$.avg(prop)</code> <code>$.max(prop)</code> <code>$.min(prop)</code></div>
+      <div style="margin:.5rem 0;"><strong>简单表达式（无 $）</strong></div>
+      <div><code>key > N</code> <code>key >= N</code> <code>key < N</code> <code>key <= N</code></div>
+      <div><code>key = val</code> <code>key != val</code> <code>hasProperty:key</code></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+var PRESETS = [
+  ["weight > 700", '{"weight": "740"}'],
+  ["value >= 100", '{"value": "100"}'],
+  ["status = done", '{"status": "done"}'],
+  ["code != ERR", '{"code": "OK"}'],
+  ["hasProperty:email", '{"email": "test@x.com"}'],
+  ["hasProperty:nonexistent", '{"email": "x"}'],
+  ["$.attr(weight)", '{"weight": "740"}'],
+  ["$.attr(weight) > 700", '{"weight": "740"}'],
+  ["$.attr(score) >= 80", '{"score": "85"}'],
+  ["$.attr(*)", '{"name":"node_1","weight":"740","status":"active"}'],
+  ["$.count()", '{"a":"1","b":"2","c":"3"}'],
+  ["$.attr(confidence) > 0.7", '{"confidence": "0.85"}'],
+  ["$.attr(offset) < 0", '{"offset": "-5"}'],
+  ["$.attr(status) != done", '{"status": "pending"}'],
+  ["$.attr(x) <= 100", '{"x": "50"}'],
+];
+
+function initPresets() {
+  var wrap = document.getElementById('presets');
+  PRESETS.forEach(function(p) {
+    var chip = document.createElement('div');
+    chip.className = 'preset-chip';
+    chip.textContent = p[0];
+    chip.title = p[1];
+    chip.onclick = function() {
+      document.getElementById('dslExpr').value = p[0];
+      document.getElementById('dslProps').value = p[1];
+    };
+    wrap.appendChild(chip);
+  });
+}
+
+function clearDsl() {
+  document.getElementById('dslExpr').value = '';
+  document.getElementById('dslProps').value = '';
+  document.getElementById('dslResult').style.display = 'none';
+}
+
+async function runDsl() {
+  var expr = document.getElementById('dslExpr').value.trim();
+  var propsRaw = document.getElementById('dslProps').value.trim();
+  if (!expr) return;
+
+  var props = {};
+  try { if (propsRaw) props = JSON.parse(propsRaw); } catch(e) {
+    document.getElementById('dslResult').style.display = 'block';
+    document.getElementById('dslResultBody').className = 'result err';
+    document.getElementById('dslResultBody').textContent = 'props JSON error: ' + e.message;
+    return;
+  }
+
+  var rb = document.getElementById('dslResult');
+  var body = document.getElementById('dslResultBody');
+  rb.style.display = 'block';
+  body.className = 'result ok';
+  body.textContent = '...';
+
+  try {
+    var resp = await fetch('/api/v1/reasoning/dsl-test?_=' + Date.now(), {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({expr: expr, props: props})
+    });
+    var data = await resp.json();
+    body.className = 'result ok';
+    body.innerHTML =
+      '<div style="display:flex;gap:1rem;flex-wrap:wrap;">' +
+        '<div style="flex:1;min-width:150px;padding:.6rem;background:var(--bg-input);border-radius:6px;">' +
+          '<div style="font-size:.7rem;color:var(--text-dim);margin-bottom:.2rem;">val</div>' +
+          '<div style="font-size:.9rem;font-weight:700;color:' + (data.result ? '#22c55e' : '#ef4444') + ';">' + escHtml(data.result_repr) + '</div>' +
+        '</div>' +
+        '<div style="flex:2;min-width:250px;padding:.6rem;background:var(--bg-input);border-radius:6px;">' +
+          '<div style="font-size:.7rem;color:var(--text-dim);margin-bottom:.2rem;">msg</div>' +
+          '<div style="font-size:.82rem;color:var(--text);">' + escHtml(data.msg || '-') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="margin-top:.4rem;font-size:.7rem;color:var(--text-dim);">' +
+        'expr: <code>' + escHtml(data.expr) + '</code> | type: ' + escHtml(data.result_type) +
+      '</div>';
+  } catch(e) {
+    body.className = 'result err';
+    body.textContent = 'Error: ' + e.message;
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+initPresets();
+</script>
+{% endblock %}

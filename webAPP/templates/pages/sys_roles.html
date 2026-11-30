@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}角色管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/components/grid/grid.css?v={{ app_version }}">
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.sr-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 1.5rem 2rem; }
+.sr-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; }
+.sr-toolbar .btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: var(--bg-input); color: var(--accent); font-family: inherit; }
+.sr-toolbar .btn:hover { background: var(--bg-mid); }
+.sr-toolbar .btn-add { background: var(--accent); color: #000; }
+
+.sr-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.68rem; font-weight: 600; }
+.sr-badge.active { background: rgba(34,197,94,0.12); color: #22c55e; }
+.sr-badge.disabled { background: rgba(239,68,68,0.12); color: #ef4444; }
+.sr-badge.sys { background: rgba(124,58,237,0.1); color: #a78bfa; }
+
+/* Grid.js 双模主题适配 */
+
+.sr-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.sr-modal-overlay.open { display: flex; }
+.sr-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 560px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.sr-modal.wide { width: 700px; }
+.sr-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.sr-modal .form-group { margin-bottom: 0.8rem; }
+.sr-modal .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.sr-modal .form-group input, .sr-modal .form-group select, .sr-modal .form-group textarea { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.sr-modal .form-group textarea { resize: vertical; min-height: 60px; }
+.sr-modal .form-group input:focus, .sr-modal .form-group select:focus, .sr-modal .form-group textarea:focus { border-color: var(--accent); }
+.sr-modal .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.sr-modal .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sr-modal .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+
+.sr-chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.3rem; max-height: 250px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 0.5rem; }
+.sr-chk-grid label { display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; cursor: pointer; color: var(--text); padding: 0.15rem 0; }
+.sr-chk-grid label:hover { color: var(--accent); }
+.sr-chk-grid .module-header { grid-column: 1 / -1; font-size: 0.7rem; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; padding: 0.3rem 0 0.15rem; border-bottom: 1px solid rgba(0,212,255,0.1); margin-top: 0.3rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sr-layout">
+  <div class="sr-toolbar">
+    <button class="btn btn-add" onclick="showForm()">+ 新增角色</button>
+  </div>
+
+  <div id="srGrid"></div>
+</div>
+
+<!-- 编辑弹窗 -->
+<div class="sr-modal-overlay" id="srFormOverlay">
+  <div class="sr-modal">
+    <h3 id="srFormTitle">新增角色</h3>
+    <input type="hidden" id="srFormId">
+    <div class="form-group"><label>角色名</label><input type="text" id="srName"></div>
+    <div class="form-group"><label>编码 (ROLE_CODE)</label><input type="text" id="srCode" placeholder="如 SUPER_ADMIN"></div>
+    <div class="form-group"><label>描述</label><textarea id="srDesc"></textarea></div>
+    <div class="form-group"><label>状态</label><select id="srStatus"><option value="1">启用</option><option value="0">禁用</option></select></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('srFormOverlay')">取消</button>
+      <button class="btn-save" onclick="saveForm()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 分配弹窗 (权限/菜单/场景共用模式) -->
+<div class="sr-modal-overlay" id="srAssignOverlay">
+  <div class="sr-modal wide">
+    <h3 id="srAssignTitle">分配</h3>
+    <input type="hidden" id="srAssignRoleId">
+    <input type="hidden" id="srAssignType">
+    <div class="sr-chk-grid" id="srAssignChkList"></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('srAssignOverlay')">取消</button>
+      <button class="btn-save" onclick="saveAssign()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/components/grid/gridjs.umd.js"></script>
+<script src="/static/sys/sys.js"></script>
+<script>
+// ── 工具 ──
+var grid = null;
+var token = Sys.Auth.getToken();
+function apiHeaders() { return { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }; }
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg, level) { Sys.Util.toast(msg, level); }
+function closeModal(id) { $('#' + id).removeClass('open'); }
+
+// ── 操作按钮样式 ──
+$('<style>')
+    .text('.btn-sm { padding:0.15rem 0.45rem; font-size:0.7rem; border-radius:3px; cursor:pointer; border:1px solid var(--border); background:rgba(0,212,255,0.06); color:var(--text); font-family:inherit; margin:0 1px; } .btn-sm:hover { border-color:var(--accent); color:var(--accent); } .btn-sm.danger:hover { border-color:#ef4444; color:#ef4444; }')
+    .appendTo('head');
+
+// ── 数据加载（客户端 data 模式，一次拉全量）──
+$.get('/api/v1/sys/roles?page=0&page_size=200').done(function(res) {
+    var rows = (res.data && res.data.rows) || (res.data) || [];
+    console.log('[roles] loaded', rows.length, 'rows');
+    if (grid) { grid.destroy(); }
+    grid = new gridjs.Grid({
+        columns: [
+            { id: 'name', name: '角色名' },
+            { id: 'code', name: '编码', formatter: function(c) { return gridjs.html('<code style="font-size:0.72rem;">' + escHtml(c || '') + '</code>'); } },
+            { id: 'description', name: '描述' },
+            { id: 'status', name: '状态', width: '80px', formatter: function(c) { return gridjs.html(c === '1' ? '<span class="sr-badge active">启用</span>' : '<span class="sr-badge disabled">禁用</span>'); } },
+            { id: 'is_system', name: '系统预设', width: '80px', formatter: function(c) { return gridjs.html(c === '1' ? '<span class="sr-badge sys">系统</span>' : '自定义'); } },
+            { id: 'create_time', name: '创建时间', width: '110px', formatter: function(c) { return (c||'').substring(0,10); } },
+            { name: '操作', width: '310px', sort: false, formatter: function(_, row) {
+                return gridjs.html('<button class="btn-sm" onclick="showForm(\'' + escHtml(row.id) + '\')">编辑</button>'
+                    + '<button class="btn-sm" onclick="showAssign(\'' + escHtml(row.id) + '\',\'perm\',\'' + escHtml(row.name) + '\')">权限</button>'
+                    + '<button class="btn-sm" onclick="showAssign(\'' + escHtml(row.id) + '\',\'menu\',\'' + escHtml(row.name) + '\')">菜单</button>'
+                    + '<button class="btn-sm" onclick="showAssign(\'' + escHtml(row.id) + '\',\'scene\',\'' + escHtml(row.name) + '\')">场景</button>'
+                    + '<button class="btn-sm danger" onclick="delItem(\'' + escHtml(row.id) + '\')">删除</button>');
+            }},
+        ],
+        data: rows,
+        style: { table: { 'white-space': 'nowrap' } },
+    });
+    grid.render(document.getElementById('srGrid'));
+});
+
+// ── 角色表单 ──
+function showForm(id) {
+    $('#srFormId').val(id || '');
+    if (id) {
+        $('#srFormTitle').text('编辑角色');
+        $('#srFormOverlay').addClass('open');
+        $.get('/api/v1/sys/roles/' + id, function(res) {
+            var r = res.data || res;
+            $('#srName').val(r.name || '');
+            $('#srCode').val(r.code || '').prop('readOnly', r.is_system === '1');
+            $('#srDesc').val(r.description || '');
+            $('#srStatus').val(r.status || '1');
+        }).fail(function(e) { toast(e.responseJSON?.detail || '加载失败', 'error'); });
+        return;
+    }
+    $('#srFormTitle').text('新增角色');
+    $('#srName,#srCode,#srDesc').val('');
+    $('#srStatus').val('1');
+    $('#srCode').prop('readOnly', false);
+    $('#srFormOverlay').addClass('open');
+}
+
+function saveForm() {
+    var id = $('#srFormId').val();
+    var body = { name: $('#srName').val().trim(), code: $('#srCode').val().trim(), description: $('#srDesc').val().trim(), status: $('#srStatus').val() };
+    if (!body.name) { toast('角色名不能为空', 'error'); return; }
+    var req = id
+        ? $.ajax({ url: '/api/v1/sys/roles/' + id, method: 'PUT', data: JSON.stringify(body), headers: apiHeaders() })
+        : $.ajax({ url: '/api/v1/sys/roles', method: 'POST', data: JSON.stringify(body), headers: apiHeaders() });
+    req.done(function() { closeModal('srFormOverlay'); grid.forceRender(); toast('保存成功', 'success'); })
+        .fail(function(e) { toast(e.responseJSON?.detail || '保存失败', 'error'); });
+}
+
+function delItem(id) {
+    if (!confirm('确认删除该角色？')) return;
+    $.ajax({ url: '/api/v1/sys/roles/' + id, method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } })
+        .done(function() { grid.forceRender(); toast('删除成功', 'success'); })
+        .fail(function(e) { toast(e.responseJSON?.detail || '删除失败', 'error'); });
+}
+
+// ── 权限/菜单/场景分配 ──
+function showAssign(roleId, type, roleName) {
+    $('#srAssignRoleId').val(roleId);
+    $('#srAssignType').val(type);
+    var titleMap = {perm: '分配权限', menu: '分配菜单', scene: '分配场景'};
+    $('#srAssignTitle').text(titleMap[type] + ' — ' + roleName);
+
+    var allUrl = type === 'perm' ? '/api/v1/sys/permissions/all' : (type === 'menu' ? '/api/v1/sys/menus?page_size=500' : '/api/v1/sys/scenes/all');
+    var currentUrl = '/api/v1/sys/roles/' + roleId + '/' + (type === 'perm' ? 'permissions' : (type === 'menu' ? 'menus' : 'scenes'));
+
+    $.when($.get(allUrl), $.get(currentUrl)).done(function(resultsAll, resultsCur) {
+        var all = resultsAll[0];
+        if (!Array.isArray(all)) all = (all.data && all.data.rows) || (all.data) || [];
+        var current = resultsCur[0];
+        if (!Array.isArray(current)) current = (current.data) || [];
+        var curIds = {};
+        $.each(current, function(i, v) { curIds[v.id] = true; });
+
+        var html = '', lastModule = '';
+        if (type === 'perm') {
+            all.sort(function(a, b) { return (a.module||'').localeCompare(b.module||''); });
+            $.each(all, function(j, p) {
+                if (p.module !== lastModule) { html += '<div class="module-header">' + escHtml(p.module || '未分类') + '</div>'; lastModule = p.module; }
+                html += '<label><input type="checkbox" value="' + escHtml(p.id) + '" ' + (curIds[p.id] ? 'checked' : '') + '> ' + escHtml(p.name) + ' <small style="color:var(--text-dim)">' + escHtml(p.code) + '</small></label>';
+            });
+        } else {
+            $.each(all, function(k, item) {
+                html += '<label><input type="checkbox" value="' + escHtml(item.id) + '" ' + (curIds[item.id] ? 'checked' : '') + '> ' + escHtml(item.name || item.code || item.id) + '</label>';
+            });
+        }
+        $('#srAssignChkList').html(html);
+        $('#srAssignOverlay').addClass('open');
+    }).fail(function(e) { toast(e.responseJSON?.detail || '加载失败', 'error'); });
+}
+
+function saveAssign() {
+    var roleId = $('#srAssignRoleId').val();
+    var type = $('#srAssignType').val();
+    var ids = [];
+    $('#srAssignChkList input:checked').each(function() { ids.push(this.value); });
+    var urlMap = {perm: '/permissions', menu: '/menus', scene: '/scenes'};
+    var bodyMap = {perm: {permission_ids: ids}, menu: {menu_ids: ids}, scene: {scene_ids: ids}};
+    $.ajax({ url: '/api/v1/sys/roles/' + roleId + urlMap[type], method: 'POST', data: JSON.stringify(bodyMap[type]), headers: apiHeaders() })
+        .done(function() { closeModal('srAssignOverlay'); toast('分配成功', 'success'); })
+        .fail(function(e) { toast(e.responseJSON?.detail || '分配失败', 'error'); });
+}
+
+// ── 弹窗遮罩关闭 ──
+$('.sr-modal-overlay').on('click', function(e) { if (e.target === this) $(this).removeClass('open'); });
+
+// ── 启动 ──
+</script>
+{% endblock %}

@@ -1,0 +1,54 @@
+{# ═══════════════════════════════════════════════════════════════
+   ChatRightPanel — 通用右侧 AI 对话面板（Jinja2 include）
+   ═══════════════════════════════════════════════════════════════
+
+   使用方式（在页面模板中）：
+     {% set welcome = "欢迎消息" %}
+     {% with chat_title="标题", chat_welcome=welcome, chat_open=true %}
+     {% include "components/chat_right_panel.html" %}
+     {% endwith %}
+
+   参数：
+     chat_title    — 面板标题
+     chat_welcome  — 欢迎消息（建议用 {% set %} 先定义变量，避免引号冲突）
+     chat_open     — 是否默认打开（true/false）
+     model_groups  — 模型分组列表 [{label, models:[{id, name}]}]
+     default_model — 默认选中模型 id
+
+   CSS 依赖：components/chatRightPanel/chatRightPanel.css（由页面用 <link> 引入）
+#}
+
+{# ── 默认值 ── #}
+{% set _chat_title = chat_title | default("💬 AI 对话") %}
+{% set _chat_welcome = chat_welcome | default("你好！我是 AI 助手。") %}
+{% set _chat_open = chat_open | default(false) %}
+
+<!-- AI 对话面板 -->
+<div class="chat-panel{% if _chat_open %} open{% endif %}" id="chatPanel">
+    <div class="chat-panel-header">
+        <span class="chat-panel-title">{{ _chat_title }}</span>
+        <div style="display:flex;align-items:center;gap:0.4rem;">
+            <button onclick="toggleChatPanel()" style="background:none;border:none;color:var(--text-dim);font-size:1.1rem;cursor:pointer;padding:0;line-height:1;" title="关闭">✕</button>
+            <select id="chatModelSelect" style="font-size:0.68rem;padding:0.15rem 0.3rem;max-width:140px;background:var(--bg-input);border:1px solid var(--border);border-radius:3px;color:var(--text);">
+                {% if model_groups %}
+                {% for group in model_groups %}
+                <optgroup label="{{ group.label }}">
+                    {% for m in group.models %}
+                    <option value="{{ m.id }}" {% if m.id == default_model %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </optgroup>
+                {% endfor %}
+                {% endif %}
+            </select>
+        </div>
+    </div>
+    <div class="chat-panel-msgs" id="chatMsgs">
+        <div class="chat-msg assistant">
+            <div class="chat-msg-content">{{ _chat_welcome }}</div>
+        </div>
+    </div>
+    <div class="chat-panel-input">
+        <textarea id="chatInput" rows="2" placeholder="输入指令..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatMsg();}"></textarea>
+        <button id="chatSendBtn" onclick="sendChatMsg()" title="发送 (Enter)">▶</button>
+    </div>
+</div>

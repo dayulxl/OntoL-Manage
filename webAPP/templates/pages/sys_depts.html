@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}部门管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.sd-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 1.5rem 2rem; }
+.sd-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; background: rgba(0,212,255,0.03); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; }
+.sd-toolbar input, .sd-toolbar select { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; outline: none; font-family: inherit; }
+.sd-toolbar input:focus, .sd-toolbar select:focus { border-color: var(--accent); }
+.sd-toolbar .spacer { flex: 1; }
+.sd-toolbar .btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: rgba(0,212,255,0.08); color: var(--accent); font-family: inherit; }
+.sd-toolbar .btn:hover { background: rgba(0,212,255,0.18); }
+.sd-toolbar .btn-add { background: var(--border); color: #fff; }
+
+.sd-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.sd-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.sd-table th { text-align: left; padding: 0.55rem 0.7rem; background: rgba(0,212,255,0.06); color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sd-table td { padding: 0.45rem 0.7rem; border-bottom: 1px solid rgba(0,212,255,0.06); color: var(--text); font-size: 0.78rem; white-space: nowrap; }
+.sd-table tr:hover td { background: rgba(0,212,255,0.03); }
+.sd-table .btn-sm { padding: 0.15rem 0.45rem; font-size: 0.7rem; border-radius: 3px; cursor: pointer; border: 1px solid var(--border); background: rgba(0,212,255,0.06); color: var(--text); font-family: inherit; margin: 0 2px; }
+.sd-table .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.sd-table .btn-sm.danger:hover { border-color: #ef4444; color: #ef4444; }
+.sd-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.68rem; font-weight: 600; }
+.sd-badge.active { background: rgba(34,197,94,0.12); color: #22c55e; }
+.sd-badge.disabled { background: rgba(239,68,68,0.12); color: #ef4444; }
+
+.sd-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.sd-modal-overlay.open { display: flex; }
+.sd-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 500px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.sd-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.sd-modal .form-group { margin-bottom: 0.8rem; }
+.sd-modal .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.sd-modal .form-group input, .sd-modal .form-group select { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.sd-modal .form-group input:focus, .sd-modal .form-group select:focus { border-color: var(--accent); }
+.sd-modal .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.sd-modal .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sd-modal .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sd-layout">
+  <div class="sd-toolbar">
+    <input type="text" id="sdSearch" placeholder="搜索部门名..." style="width:200px;" onkeydown="if(event.key==='Enter')doSearch()">
+    <button class="btn btn-add" onclick="showForm()">+ 新增部门</button>
+    <span class="spacer"></span>
+    <span id="sdTotal" style="font-size:0.75rem;color:var(--text-dim);"></span>
+  </div>
+
+  <div class="sd-table-wrap">
+    <table class="sd-table">
+      <thead><tr>
+        <th style="width:250px;">名称</th><th>编码</th><th>负责人</th><th>层级</th><th>状态</th><th>排序</th><th style="width:120px;">操作</th>
+      </tr></thead>
+      <tbody id="sdTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="sd-modal-overlay" id="sdFormOverlay">
+  <div class="sd-modal">
+    <h3 id="sdFormTitle">新增部门</h3>
+    <input type="hidden" id="sdFormId">
+    <div class="form-group"><label>名称</label><input type="text" id="sdName"></div>
+    <div class="form-group"><label>编码</label><input type="text" id="sdCode"></div>
+    <div class="form-group"><label>父部门</label><select id="sdParentId"><option value="0">-- 根部门 --</option></select></div>
+    <div class="form-group"><label>负责人</label><input type="text" id="sdLeader"></div>
+    <div class="form-group"><label>层级</label><input type="number" id="sdDeptLevel" value="1" min="1"></div>
+    <div class="form-group"><label>排序</label><input type="number" id="sdSortOrder" value="0"></div>
+    <div class="form-group"><label>状态</label><select id="sdStatus"><option value="1">启用</option><option value="0">禁用</option></select></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('sdFormOverlay')">取消</button>
+      <button class="btn-save" onclick="saveForm()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/sys/sys.js"></script>
+<script>
+var _allDepts = [], _keyword = '';
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function apiGet(url) { return fetch(url,{headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPost(url,body) { return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPut(url,body) { return fetch(url,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiDel(url) { return fetch(url,{method:'DELETE',headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function toast(msg,level) { Sys.Util.toast(msg,level); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function doSearch() { _keyword = document.getElementById('sdSearch').value.trim(); loadData(); }
+
+function buildTree(items, parentId, depth) {
+  depth = depth || 0;
+  var children = [];
+  for (var i = 0; i < items.length; i++) {
+    if (String(items[i].parent_id || '0') === String(parentId)) children.push(items[i]);
+  }
+  children.sort(function(a,b) { return (a.sort_order||0) - (b.sort_order||0); });
+  var html = '';
+  for (var j = 0; j < children.length; j++) {
+    var d = children[j];
+    html += '<tr><td style="padding-left:' + (depth * 1.5 + 0.7) + 'rem;">' + escHtml(d.name) + '</td>';
+    html += '<td>' + escHtml(d.code) + '</td><td>' + escHtml(d.leader) + '</td>';
+    html += '<td>' + (d.dept_level || 1) + '</td>';
+    html += '<td><span class="sd-badge ' + (d.status === '1' ? 'active' : 'disabled') + '">' + (d.status === '1' ? '启用' : '禁用') + '</span></td>';
+    html += '<td>' + (d.sort_order || 0) + '</td>';
+    html += '<td><button class="btn-sm" onclick="event.stopPropagation();showForm(\'' + escHtml(d.id) + '\')">编辑</button>';
+    html += '<button class="btn-sm danger" onclick="event.stopPropagation();delItem(\'' + escHtml(d.id) + '\')">删除</button></td></tr>';
+    html += buildTree(items, d.id, depth + 1);
+  }
+  return html;
+}
+
+function loadData() {
+  var url = '/api/v1/sys/depts?page_size=500';
+  if (_keyword) url += '&keyword=' + encodeURIComponent(_keyword);
+  apiGet(url).then(function(res) {
+    var d = res.data || res;
+    _allDepts = d.rows || [];
+    if (!Array.isArray(_allDepts)) _allDepts = [];
+    document.getElementById('sdTbody').innerHTML = buildTree(_allDepts, '0', 0);
+    document.getElementById('sdTotal').textContent = '共 ' + _allDepts.length + ' 条';
+    buildParentSelect();
+  }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function buildParentSelect() {
+  var sel = document.getElementById('sdParentId');
+  sel.innerHTML = '<option value="0">-- 根部门 --</option>';
+  function addOpts(items, parentId, depth) {
+    var prefix = '';
+    for (var i = 0; i < depth; i++) prefix += '  ';
+    var children = items.filter(function(x) { return String(x.parent_id || '0') === String(parentId); });
+    children.sort(function(a,b) { return (a.sort_order||0) - (b.sort_order||0); });
+    for (var j = 0; j < children.length; j++) {
+      sel.innerHTML += '<option value="' + escHtml(children[j].id) + '">' + prefix + escHtml(children[j].name) + '</option>';
+      addOpts(items, children[j].id, depth + 1);
+    }
+  }
+  addOpts(_allDepts, '0', 0);
+}
+
+function showForm(id) {
+  document.getElementById('sdFormId').value = id || '';
+  buildParentSelect();
+  if (id) {
+    document.getElementById('sdFormTitle').textContent = '编辑部门';
+    apiGet('/api/v1/sys/depts?page_size=500').then(function(res) {
+      var all = (res.data || res).rows || [];
+      var d = null;
+      for (var i = 0; i < all.length; i++) { if (all[i].id === id) { d = all[i]; break; } }
+      if (!d) return;
+      document.getElementById('sdName').value = d.name || '';
+      document.getElementById('sdCode').value = d.code || '';
+      document.getElementById('sdParentId').value = d.parent_id || '0';
+      document.getElementById('sdLeader').value = d.leader || '';
+      document.getElementById('sdDeptLevel').value = d.dept_level || 1;
+      document.getElementById('sdSortOrder').value = d.sort_order || 0;
+      document.getElementById('sdStatus').value = d.status || '1';
+    });
+  } else {
+    document.getElementById('sdFormTitle').textContent = '新增部门';
+    document.getElementById('sdName').value = '';
+    document.getElementById('sdCode').value = '';
+    document.getElementById('sdParentId').value = '0';
+    document.getElementById('sdLeader').value = '';
+    document.getElementById('sdDeptLevel').value = 1;
+    document.getElementById('sdSortOrder').value = 0;
+    document.getElementById('sdStatus').value = '1';
+  }
+  document.getElementById('sdFormOverlay').classList.add('open');
+}
+
+function saveForm() {
+  var id = document.getElementById('sdFormId').value;
+  var body = { name: document.getElementById('sdName').value.trim(), code: document.getElementById('sdCode').value.trim(), parent_id: document.getElementById('sdParentId').value, leader: document.getElementById('sdLeader').value.trim(), dept_level: parseInt(document.getElementById('sdDeptLevel').value) || 1, sort_order: parseInt(document.getElementById('sdSortOrder').value) || 0, status: document.getElementById('sdStatus').value };
+  if (!body.name) { toast('部门名不能为空', 'error'); return; }
+  var p = id ? apiPut('/api/v1/sys/depts/' + id, body) : apiPost('/api/v1/sys/depts', body);
+  p.then(function() { closeModal('sdFormOverlay'); loadData(); toast('保存成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function delItem(id) {
+  if (!confirm('确认删除该部门？')) return;
+  apiDel('/api/v1/sys/depts/' + id).then(function() { loadData(); toast('删除成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+document.querySelectorAll('.sd-modal-overlay').forEach(function(ov) {
+  ov.addEventListener('click', function(e) { if (e.target === ov) ov.classList.remove('open'); });
+});
+loadData();
+</script>
+{% endblock %}

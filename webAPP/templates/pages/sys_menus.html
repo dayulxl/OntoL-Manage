@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}菜单管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.sm-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 1.5rem 2rem; }
+.sm-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; background: rgba(0,212,255,0.03); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; }
+.sm-toolbar input, .sm-toolbar select { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; outline: none; font-family: inherit; }
+.sm-toolbar input:focus, .sm-toolbar select:focus { border-color: var(--accent); }
+.sm-toolbar .spacer { flex: 1; }
+.sm-toolbar .btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: rgba(0,212,255,0.08); color: var(--accent); font-family: inherit; }
+.sm-toolbar .btn:hover { background: rgba(0,212,255,0.18); }
+.sm-toolbar .btn-add { background: var(--border); color: #fff; }
+
+.sm-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.sm-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.sm-table th { text-align: left; padding: 0.55rem 0.7rem; background: rgba(0,212,255,0.06); color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sm-table td { padding: 0.45rem 0.7rem; border-bottom: 1px solid rgba(0,212,255,0.06); color: var(--text); font-size: 0.78rem; white-space: nowrap; }
+.sm-table tr:hover td { background: rgba(0,212,255,0.03); }
+.sm-table .btn-sm { padding: 0.15rem 0.45rem; font-size: 0.7rem; border-radius: 3px; cursor: pointer; border: 1px solid var(--border); background: rgba(0,212,255,0.06); color: var(--text); font-family: inherit; margin: 0 2px; }
+.sm-table .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.sm-table .btn-sm.danger:hover { border-color: #ef4444; color: #ef4444; }
+.sm-table .indent { padding-left: 1.8rem; }
+.sm-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.68rem; font-weight: 600; }
+.sm-badge.dir { background: rgba(0,212,255,0.1); color: var(--accent); }
+.sm-badge.menu { background: rgba(34,197,94,0.12); color: #22c55e; }
+
+.sm-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.sm-modal-overlay.open { display: flex; }
+.sm-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 500px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.sm-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.sm-modal .form-group { margin-bottom: 0.8rem; }
+.sm-modal .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.sm-modal .form-group input, .sm-modal .form-group select { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.sm-modal .form-group input:focus, .sm-modal .form-group select:focus { border-color: var(--accent); }
+.sm-modal .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.sm-modal .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sm-modal .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sm-layout">
+  <div class="sm-toolbar">
+    <button class="btn" onclick="toggleExpand()">展开/折叠</button>
+    <span class="spacer"></span>
+    <button class="btn btn-add" onclick="showForm()">+ 新增菜单</button>
+    <span id="smTotal" style="font-size:0.75rem;color:var(--text-dim);"></span>
+  </div>
+
+  <div class="sm-table-wrap">
+    <table class="sm-table">
+      <thead><tr>
+        <th style="width:250px;">名称</th><th>路径</th><th>图标</th><th>类型</th><th>排序</th><th style="width:120px;">操作</th>
+      </tr></thead>
+      <tbody id="smTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 编辑弹窗 -->
+<div class="sm-modal-overlay" id="smFormOverlay">
+  <div class="sm-modal">
+    <h3 id="smFormTitle">新增菜单</h3>
+    <input type="hidden" id="smFormId">
+    <div class="form-group"><label>名称</label><input type="text" id="smName"></div>
+    <div class="form-group"><label>编码</label><input type="text" id="smCode"></div>
+    <div class="form-group"><label>路径</label><input type="text" id="smPath" placeholder="如 /sys/users"></div>
+    <div class="form-group"><label>父菜单</label><select id="smParentId"><option value="0">-- 根菜单 --</option></select></div>
+    <div class="form-group"><label>图标</label><input type="text" id="smIcon" placeholder="如 user, setting, home"></div>
+    <div class="form-group"><label>类型</label><select id="smMenuType"><option value="菜单">菜单</option><option value="目录">目录</option></select></div>
+    <div class="form-group"><label>排序</label><input type="number" id="smSortOrder" value="0"></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('smFormOverlay')">取消</button>
+      <button class="btn-save" onclick="saveForm()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/sys/sys.js"></script>
+<script>
+var _allMenus = [], _expanded = true;
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function apiGet(url) { return fetch(url,{headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPost(url,body) { return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPut(url,body) { return fetch(url,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiDel(url) { return fetch(url,{method:'DELETE',headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function toast(msg,level) { Sys.Util.toast(msg,level); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function buildTree(items, parentId, depth) {
+  depth = depth || 0;
+  var children = [];
+  for (var i = 0; i < items.length; i++) {
+    if (String(items[i].parent_id || '0') === String(parentId)) children.push(items[i]);
+  }
+  children.sort(function(a,b) { return (a.sort_order||0) - (b.sort_order||0); });
+  var html = '';
+  for (var j = 0; j < children.length; j++) {
+    var m = children[j];
+    var hasChildren = items.some(function(x) { return String(x.parent_id || '0') === String(m.id); });
+    html += '<tr class="' + (depth > 0 && !_expanded && hasChildren ? '' : '') + '">';
+    html += '<td style="padding-left:' + (depth * 1.5 + 0.7) + 'rem;">' + (hasChildren ? (_expanded ? '▼ ' : '▶ ') : '  ') + escHtml(m.name) + '</td>';
+    html += '<td><code style="font-size:0.72rem;">' + escHtml(m.path) + '</code></td>';
+    html += '<td>' + escHtml(m.icon) + '</td>';
+    html += '<td><span class="sm-badge ' + (m.menu_type === '目录' ? 'dir' : 'menu') + '">' + escHtml(m.menu_type) + '</span></td>';
+    html += '<td>' + (m.sort_order || 0) + '</td>';
+    html += '<td><button class="btn-sm" onclick="event.stopPropagation();showForm(\'' + escHtml(m.id) + '\')">编辑</button>';
+    html += '<button class="btn-sm danger" onclick="event.stopPropagation();delItem(\'' + escHtml(m.id) + '\')">删除</button></td></tr>';
+    if (hasChildren) html += buildTree(items, m.id, depth + 1);
+  }
+  return html;
+}
+
+function loadData() {
+  apiGet('/api/v1/sys/menus?page_size=500').then(function(res) {
+    var d = res.data || res;
+    _allMenus = d.rows || [];
+    if (!Array.isArray(_allMenus)) _allMenus = [];
+    document.getElementById('smTbody').innerHTML = buildTree(_allMenus, '0', 0);
+    document.getElementById('smTotal').textContent = '共 ' + _allMenus.length + ' 条';
+    buildParentSelect();
+  }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function buildParentSelect() {
+  var sel = document.getElementById('smParentId');
+  sel.innerHTML = '<option value="0">-- 根菜单 --</option>';
+  function addOpts(items, parentId, depth) {
+    var prefix = '';
+    for (var i = 0; i < depth; i++) prefix += '  ';
+    var children = items.filter(function(x) { return String(x.parent_id || '0') === String(parentId); });
+    children.sort(function(a,b) { return (a.sort_order||0) - (b.sort_order||0); });
+    for (var j = 0; j < children.length; j++) {
+      sel.innerHTML += '<option value="' + escHtml(children[j].id) + '">' + prefix + escHtml(children[j].name) + '</option>';
+      addOpts(items, children[j].id, depth + 1);
+    }
+  }
+  addOpts(_allMenus, '0', 0);
+}
+
+function toggleExpand() { _expanded = !_expanded; loadData(); }
+
+function showForm(id) {
+  document.getElementById('smFormId').value = id || '';
+  buildParentSelect();
+  if (id) {
+    document.getElementById('smFormTitle').textContent = '编辑菜单';
+    apiGet('/api/v1/sys/menus?page_size=500').then(function(res) {
+      var all = (res.data || res).rows || [];
+      var m = null;
+      for (var i = 0; i < all.length; i++) { if (all[i].id === id) { m = all[i]; break; } }
+      if (!m) return;
+      document.getElementById('smName').value = m.name || '';
+      document.getElementById('smCode').value = m.code || '';
+      document.getElementById('smPath').value = m.path || '';
+      document.getElementById('smParentId').value = m.parent_id || '0';
+      document.getElementById('smIcon').value = m.icon || '';
+      document.getElementById('smMenuType').value = m.menu_type || '菜单';
+      document.getElementById('smSortOrder').value = m.sort_order || 0;
+    });
+  } else {
+    document.getElementById('smFormTitle').textContent = '新增菜单';
+    document.getElementById('smName').value = '';
+    document.getElementById('smCode').value = '';
+    document.getElementById('smPath').value = '';
+    document.getElementById('smParentId').value = '0';
+    document.getElementById('smIcon').value = '';
+    document.getElementById('smMenuType').value = '菜单';
+    document.getElementById('smSortOrder').value = 0;
+  }
+  document.getElementById('smFormOverlay').classList.add('open');
+}
+
+function saveForm() {
+  var id = document.getElementById('smFormId').value;
+  var body = { name: document.getElementById('smName').value.trim(), code: document.getElementById('smCode').value.trim(), path: document.getElementById('smPath').value.trim(), parent_id: document.getElementById('smParentId').value, icon: document.getElementById('smIcon').value.trim(), menu_type: document.getElementById('smMenuType').value, sort_order: parseInt(document.getElementById('smSortOrder').value) || 0 };
+  if (!body.name) { toast('菜单名不能为空', 'error'); return; }
+  var p = id ? apiPut('/api/v1/sys/menus/' + id, body) : apiPost('/api/v1/sys/menus', body);
+  p.then(function() { closeModal('smFormOverlay'); loadData(); toast('保存成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function delItem(id) {
+  if (!confirm('确认删除该菜单？')) return;
+  apiDel('/api/v1/sys/menus/' + id).then(function() { loadData(); toast('删除成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+document.querySelectorAll('.sm-modal-overlay').forEach(function(ov) {
+  ov.addEventListener('click', function(e) { if (e.target === ov) ov.classList.remove('open'); });
+});
+loadData();
+</script>
+{% endblock %}

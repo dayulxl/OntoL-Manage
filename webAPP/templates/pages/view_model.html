@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}视图模式 — LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<!-- React + ReactDOM + ReactFlow — 本地静态资源 -->
+<script src="/static/components/reactFlow/react.production.min.js"></script>
+<script src="/static/components/reactFlow/react-dom.production.min.js"></script>
+<!-- CSS + JS -->
+<link rel="stylesheet" href="/static/components/reactFlow/reactflow.min.css">
+<script src="/static/components/reactFlow/reactflow.min.js"></script>
+<style>
+/* 覆盖 base.html 的 container 限制 — 本体页面全宽全高 */
+body { overflow: hidden; }
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+/* ═══ 三栏式布局骨架（Header / 左分类树 / 中画布 / 右属性 / 底部状态栏） ═══ */
+.vm-shell { display: grid; grid-template-rows: 52px 1fr 52px; height: calc(100vh - 60px); }
+
+/* ── Header ── */
+.vm-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 1.2rem; background: var(--bg-layout);
+    border-bottom: 1px solid var(--border);
+}
+.vm-header-left { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; }
+.vm-title { font-size: 1.05rem; font-weight: 700; color: var(--text-hard); }
+.vm-subtitle { font-size: 0.78rem; color: var(--text-dim); }
+.vm-header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.vm-header-right button {
+    padding: 0.3rem 0.75rem; font-size: 0.78rem; cursor: pointer;
+    background: var(--bg-input); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+}
+.vm-header-count { font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
+
+/* ── 主三栏 ── */
+.vm-main { display: grid; grid-template-columns: 240px 1fr 300px; min-height: 0; }
+
+/* 左侧：模型目录树 */
+.vm-sidebar { background: var(--bg-sidebar); border-right: 1px solid var(--border); overflow-y: auto; }
+.vm-sidebar-title { padding: 0.8rem 1rem 0.4rem; font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.04em; }
+.vm-tree-item {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.45rem 1rem; cursor: pointer; font-size: 0.82rem;
+    color: var(--text); border-left: 2px solid transparent;
+    transition: background 0.15s;
+}
+.vm-tree-item:hover { background: var(--primary-glow); }
+.vm-tree-item.active { background: var(--primary-glow); border-left-color: var(--accent); color: var(--accent); }
+.vm-tree-icon { font-size: 0.9rem; flex-shrink: 0; }
+.vm-tree-code { margin-left: auto; font-size: 0.68rem; color: var(--text-dim); }
+.vm-tree-item.active .vm-tree-code { color: var(--accent); }
+
+/* 中间：画布 + Tab + 工具栏 */
+.vm-canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; background: var(--bg-mid); }
+.vm-tabs { display: flex; gap: 0.25rem; padding: 0.5rem 0.8rem 0; border-bottom: 1px solid var(--border); background: var(--bg-layout); }
+.vm-tab {
+    padding: 0.32rem 1rem; font-size: 0.78rem; cursor: pointer;
+    background: transparent; color: var(--text-dim);
+    border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0;
+}
+.vm-tab.active { background: var(--bg-card); color: var(--accent); border-color: var(--border); }
+.vm-toolbar {
+    display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;
+    padding: 0.4rem 0.8rem; background: var(--bg-toolbar);
+    border-bottom: 1px solid var(--border);
+}
+.vm-toolbar button { padding: 0.28rem 0.65rem; font-size: 0.76rem; cursor: pointer; }
+.vm-toolbar input { width: 150px; padding: 0.28rem 0.5rem; font-size: 0.76rem; }
+.vm-toolbar .sep { width: 1px; height: 18px; background: var(--border); margin: 0 0.2rem; }
+.vm-toolbar .hint { font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; }
+#root { flex: 1; min-height: 0; }
+#structView, #yamlView { flex: 1; min-height: 0; overflow: auto; }
+
+/* ── ReactFlow 节点/边（保留原样式） ── */
+.react-flow__node { background: transparent !important; border: none !important; padding: 0 !important; color: #f0f4ff !important; }
+.onto-node {
+    min-width: 120px; height: 32px; padding: 6px 12px;
+    background: var(--bg-card); border: 1px solid; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.onto-node:hover { box-shadow: 0 0 8px currentColor; }
+.onto-node-label { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.onto-node-diamond { border-radius: 0; clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
+.onto-node-ellipse { border-radius: 50%; }
+.node-handle { width: 14px !important; height: 14px !important; background: transparent !important; border: none !important; border-radius: 50% !important; }
+.node-handle:hover { background: rgba(255,255,255,0.2) !important; }
+.node-handle-left  { left: -3px !important; }
+.node-handle-right { right: -3px !important; }
+.edge-creation-mode .node-handle { width: 18px !important; height: 18px !important; background: rgba(0,212,255,0.25) !important; border: 1px solid rgba(0,212,255,0.5) !important; top: -3px; cursor: crosshair; }
+.edge-creation-mode .node-handle-left  { left: -6px; }
+.edge-creation-mode .node-handle-right { right: -6px; }
+.edge-creation-mode .node-handle:hover { background: rgba(0,212,255,0.6) !important; }
+.react-flow__edge-path { stroke-width: 0.5 !important; }
+.react-flow__edge-interaction { stroke: transparent !important; }
+.react-flow__arrowhead polyline { stroke-width: 0.5 !important; }
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge.animated .react-flow__edge-path { animation: edge-glow 0.8s ease-in-out infinite alternate; }
+@keyframes edge-glow { from { stroke-opacity: 0.6; } to { stroke-opacity: 1; } }
+.react-flow__controls { background: var(--bg-sidebar) !important; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.react-flow__controls-button { background: transparent !important; border-color: var(--border) !important; fill: #8892b0 !important; }
+.react-flow__controls-button:hover { background: var(--primary-glow) !important; }
+.react-flow__minimap { background: var(--bg-input) !important; border: 1px solid var(--border) !important; }
+
+/* ── 右侧属性面板（复用 GraphSidebar 的 #sidebar 结构，改为常驻列） ── */
+.vm-props { background: var(--bg-sidebar); border-left: 1px solid var(--border); overflow: hidden; }
+.vm-props #sidebar {
+    position: static; top: auto; right: auto; width: 100%; height: 100%;
+    display: flex; flex-direction: column; background: var(--bg-sidebar);
+    border-left: none; z-index: 1;
+}
+.sidebar-header { flex-shrink: 0; padding: 0.8rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg-layout); }
+.sidebar-header h3 { margin: 0; color: var(--accent); font-size: 0.9rem; }
+.sidebar-body { flex: 1; overflow-y: auto; padding: 0.8rem 1rem; }
+.sidebar-footer { flex-shrink: 0; padding: 0.6rem 1rem; border-top: 1px solid var(--border); display: flex; gap: 0.4rem; }
+.sidebar-footer button { flex: 1; font-size: 0.68rem; padding: 0.35rem 0.55rem; border-radius: 4px; cursor: pointer; }
+.sidebar label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.15rem; margin-top: 0.4rem; }
+.sidebar input, .sidebar textarea, .sidebar select { width: 100%; margin-bottom: 0.3rem; font-size: 0.8rem; }
+.sidebar .props-table { width: 100%; font-size: 0.78rem; }
+.sidebar .close-btn { display: none; }
+
+/* 元素摘要区（当前元素 + 统计卡片 + 引用关系） */
+#propsSummary { flex-shrink: 0; border-bottom: 1px solid var(--border); background: var(--bg-layout); }
+.ps-head { padding: 0.8rem 1rem 0.4rem; }
+.ps-kicker { font-size: 0.68rem; color: var(--text-dim); }
+.ps-name { font-size: 1.15rem; font-weight: 700; color: var(--text-hard); margin: 0.15rem 0; }
+.ps-desc { font-size: 0.76rem; color: var(--text-dim); }
+.ps-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding: 0.4rem 1rem 0.8rem; }
+.ps-stat { background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; padding: 0.45rem 0.6rem; }
+.ps-stat-num { font-size: 1.15rem; font-weight: 700; color: var(--accent); line-height: 1.1; }
+.ps-stat-label { font-size: 0.66rem; color: var(--text-dim); }
+.ps-refs { padding: 0 1rem 0.8rem; }
+.ps-refs-title { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 0.35rem; }
+.ps-ref-chip {
+    display: inline-block; font-size: 0.68rem; padding: 0.15rem 0.55rem; margin: 0 0.25rem 0.25rem 0;
+    border-radius: 12px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text);
+}
+.ps-ref-chip strong { color: var(--accent); font-weight: 600; }
+
+/* ── 底部状态栏 ── */
+.vm-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0.5rem 1rem; background: var(--bg-layout); border-top: 1px solid var(--border);
+}
+.vm-warn {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.4rem;
+    font-size: 0.76rem; color: #ef4444; overflow: hidden;
+}
+.vm-warn-bar { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); border-radius: 6px; padding: 0.3rem 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vm-footer-actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.vm-footer-actions button { padding: 0.35rem 0.9rem; font-size: 0.78rem; cursor: pointer; border-radius: 6px; }
+#aiFixBtn { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+#submitBtn { background: var(--accent); color: #000; border: 1px solid var(--accent); font-weight: 600; }
+
+/* 结构化编辑表格 */
+.vm-struct-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.vm-struct-table th, .vm-struct-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
+.vm-struct-table th { color: var(--text-dim); font-weight: 600; position: sticky; top: 0; background: var(--bg-layout); }
+.vm-struct-table td input { width: 100%; font-size: 0.76rem; padding: 0.2rem 0.4rem; }
+
+/* YAML 展示 */
+#yamlView pre { margin: 0; padding: 1rem; font-size: 0.75rem; color: var(--text); background: var(--bg-mid); white-space: pre-wrap; word-break: break-all; }
+
+/* 大模型建议按钮（紫色，代表 AI/LLM） */
+#suggestionBtn { background: rgba(124,58,237,0.15); color: var(--accent2); border: 1px solid #7c3aed; }
+
+/* 大模型建议弹窗 */
+.vm-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 400; display: flex; align-items: center; justify-content: center; }
+.vm-modal-box { background: var(--bg-modal); border: 1px solid var(--border-glow); border-radius: 10px; width: 640px; max-width: 92%; max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 8px 40px rgba(0,0,0,0.5); }
+.vm-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 0.8rem 1.2rem; border-bottom: 1px solid var(--border); font-weight: 600; color: var(--text-hard); }
+.vm-modal-head button { background: none; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer; line-height: 1; }
+.vm-modal-body { padding: 1rem 1.2rem; overflow-y: auto; font-size: 0.82rem; color: var(--text); line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="vm-shell">
+    <!-- ── Header ── -->
+    <header class="vm-header">
+        <div class="vm-header-left">
+            <span class="vm-title">视图模式</span>
+            <span class="vm-subtitle">本体模型可视化与编辑</span>
+        </div>
+        <div class="vm-header-right">
+            <span id="nodeCount" class="vm-header-count">节点: - | 边: -</span>
+            <button onclick="loadAndRender()" title="刷新图数据">🔄 刷新</button>
+            <button id="stageBtn" onclick="onStageClick()">当前阶段 ▾</button>
+            <button id="runLogBtn" onclick="onRunLogClick()">🕐 运行记录</button>
+        </div>
+    </header>
+
+    <!-- ── 主三栏 ── -->
+    <div class="vm-main">
+        <!-- 左：模型目录树 -->
+        <aside class="vm-sidebar">
+            <div class="vm-sidebar-title">模型目录</div>
+            <div id="modelTree"></div>
+        </aside>
+
+        <!-- 中：画布 -->
+        <section class="vm-canvas">
+            <div class="vm-tabs">
+                <button class="vm-tab active" data-tab="graph" onclick="switchTab('graph')">模型图</button>
+                <button class="vm-tab" data-tab="struct" onclick="switchTab('struct')">结构化编辑</button>
+                <button class="vm-tab" data-tab="yaml" onclick="switchTab('yaml')">YAML</button>
+            </div>
+            <div id="root">
+                <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#8892b0;font-size:1rem;">
+                    正在连接知识图谱...
+                </div>
+            </div>
+            <div id="structView" style="display:none;"></div>
+            <div id="yamlView" style="display:none;"></div>
+        </section>
+
+        <!-- 右：属性面板（复用 GraphSidebar 的 #sidebar 结构） -->
+        <aside class="vm-props">
+            <div id="sidebar" class="sidebar">
+                <button class="close-btn" onclick="closeSidebar()">✕</button>
+                <div class="sidebar-header" id="sidebarHeader"><h3 id="sidebarTitle"></h3></div>
+                <div id="propsSummary"></div>
+                <div class="sidebar-body" id="sidebarBody">
+                    <div style="padding:2rem 1rem;text-align:center;color:var(--text-dim);font-size:0.8rem;">
+                        点击图中节点查看详情
+                    </div>
+                </div>
+                <div class="sidebar-footer" id="sidebarFooter"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ── 底部状态栏 ── -->
+    <footer class="vm-footer">
+        <div class="vm-warn" id="vmWarn"><span class="vm-warn-bar" id="vmWarnBar">✓ 暂无校验警告</span></div>
+        <div class="vm-footer-actions">
+            <button id="suggestionBtn" onclick="onSuggestionClick()">💡 大模型建议</button>
+            <button id="aiFixBtn" onclick="onAiFixClick()">AI修复建议</button>
+            <button id="submitBtn" onclick="onSubmitClick()">提交模型评审 →</button>
+        </div>
+    </footer>
+
+    <!-- 隐藏：大模型建议的默认模型 config_id -->
+    <input type="hidden" id="defaultModel" value="{{ default_model }}" />
+
+    <!-- ── 大模型建议弹窗 ── -->
+    <div id="suggestionModal" class="vm-modal" style="display:none;">
+        <div class="vm-modal-box">
+            <div class="vm-modal-head">
+                <span>💡 大模型建议</span>
+                <button onclick="closeSuggestion()" title="关闭">✕</button>
+            </div>
+            <div class="vm-modal-body" id="suggestionContent">加载中...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/graph_sidebar.js?v={{ app_version }}"></script>
+<script src="/static/tool/fieldLabelService.js"></script>
+<script src="/static/pages-js/view_model.js?v={{ app_version }}"></script>
+{% endblock %}

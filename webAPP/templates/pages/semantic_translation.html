@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}语义转换 — LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static-components', path='treeSidebar/treeSidebar.css') }}">
+<link rel="stylesheet" href="{{ url_for('static-components', path='grid/grid.css') }}">
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+.st-layout { display: flex; height: calc(100vh - 60px); position: relative; z-index: 1; }
+
+/* 表格内操作按钮 — 收紧全局 .btn 的厚重 padding */
+#mappingGridWrap .btn { padding: 0.15rem 0.5rem !important; font-size: 0.65rem !important; border-radius: 3px; background: transparent !important; border: 1px solid var(--border) !important; color: var(--text-dim) !important; box-shadow: none !important; min-height: auto !important; }
+#mappingGridWrap .btn:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: rgba(0,212,255,0.08) !important; box-shadow: none !important; }
+#mappingGridWrap .btn-danger { border-color: #ef4444 !important; color: #ef4444 !important; }
+#mappingGridWrap .btn-danger:hover { background: rgba(239,68,68,0.1) !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="st-layout">
+    <!-- 左侧分类树 — TreeSidebar 组件渲染 -->
+    <div class="ot-sidebar" id="sidebarTree"></div>
+
+    <!-- 右侧主面板 -->
+    <div class="ot-main" id="mainPanel">
+        <div class="ot-placeholder" id="emptyState">
+            <div class="ico">🌐</div>
+            <div>从左侧选择语义分类，查看翻译映射</div>
+            <button class="btn btn-accent" onclick="Semantic.showCreateType()" style="margin-top:1rem;">＋ 新建语义分类</button>
+        </div>
+        <div id="detailContent" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- overlay: 分类/映射 新建/编辑 -->
+<div class="overlay" id="semanticOverlay"></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/components/grid/gridjs.umd.js"></script>
+<script src="/static/pages-js/semantic_translation.js"></script>
+<script>var S_TYPES = [];</script>
+{% endblock %}

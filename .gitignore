@@ -1,11 +1,38 @@
-/target
-/target-llm
-/target-check
-logs/
-.env
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
 
-# Claude Code / IDE 内部工具文件
-.agents/
-.claude/
-.codegraph/
-skills-lock.json
+# Virtualenv
+.venv/
+venv/
+
+# Environment (contains secrets)
+.env
+config/.env
+
+# SQLite database (ontol.db 需要版本控制)
+*.db-shm
+*.db-wal
+
+# Uploads
+infrastructure/storage/uploads/*
+!infrastructure/storage/uploads/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+*.db-shm
+*.db-wal

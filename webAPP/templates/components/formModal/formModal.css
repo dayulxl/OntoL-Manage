@@ -1,0 +1,36 @@
+/* ── 通用表单弹窗（formModal）── */
+.fm-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: center; }
+.fm-overlay.on { display: flex; }
+.fm-box { background: var(--bg-modal); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; min-width: 440px; max-width: 560px; width: 92%; }
+.fm-box h3 { font-size: 1rem; color: var(--accent); margin: 0 0 1rem 0; }
+.fm-box label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.25rem; margin-top: 0.9rem; }
+.fm-box label:first-of-type { margin-top: 0; }
+.fm-box label .fm-required { color: #ef4444; }
+.fm-box label .fm-rule { font-size: 0.68rem; color: var(--text-dim); margin-left: 0.4rem; }
+.fm-box input, .fm-box textarea, .fm-box select { width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text); font-size: 0.85rem; box-sizing: border-box; }
+.fm-box input:focus, .fm-box textarea:focus, .fm-box select:focus { border-color: var(--accent); outline: none; }
+.fm-box textarea { min-height: 80px; resize: vertical; }
+.fm-box .fm-err { color: #ef4444; font-size: 0.72rem; margin-top: 0.2rem; display: none; }
+.fm-box .fm-err.show { display: block; }
+.fm-acts { display: flex; gap: 0.6rem; justify-content: flex-end; margin-top: 1.2rem; }
+.fm-acts .btn { padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); transition: all 0.15s; }
+.fm-acts .btn:hover { border-color: var(--accent); color: var(--accent); }
+.fm-acts .btn-pri { background: rgba(0,212,255,0.1); border-color: rgba(0,212,255,0.3); color: var(--accent); }
+.fm-acts .btn-pri:hover { background: rgba(0,212,255,0.2); }
+.fm-acts .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.fm-acts .fm-loading { position: relative; color: transparent !important; }
+.fm-acts .fm-loading::after { content: ""; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: fmSpin 0.5s linear infinite; }
+@keyframes fmSpin { to { transform: rotate(360deg); } }
+
+/* 只读展示 */
+.fm-readonly { padding: 0.5rem 0; font-size: 0.85rem; color: var(--text); border-bottom: 1px dashed var(--border); }
+
+/* 开关 */
+.fm-switch { display: inline-flex; align-items: center; cursor: pointer; gap: 0.5rem; width: auto !important; }
+.fm-switch input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.fm-switch-track { width: 40px; height: 22px; border-radius: 11px; background: var(--border); position: relative; transition: background 0.15s; }
+.fm-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-dim); transition: all 0.15s; }
+.fm-switch input:checked + .fm-switch-track { background: rgba(0,212,255,0.3); }
+.fm-switch input:checked + .fm-switch-track::after { left: 21px; background: var(--accent); }
+
+@media (max-width: 640px) { .fm-box { min-width: auto; padding: 1rem; } }

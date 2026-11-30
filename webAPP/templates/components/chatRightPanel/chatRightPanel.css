@@ -1,0 +1,78 @@
+/**
+ * ChatRightPanel — 通用右侧 AI 对话面板
+ * =====================================
+ * 通过 Jinja2 include 使用，每个页面可定制标题、欢迎语、系统提示词、模型下拉。
+ *
+ * 依赖 CSS 变量: --accent / --text / --text-dim / --border / --bg-deep / --bg-input
+ */
+
+/* ═══ 面板容器 ═══ */
+.chat-panel {
+    position: fixed; right: 0; top: 60px; width: 420px;
+    height: calc(100vh - 60px); background: var(--bg-deep);
+    border-left: 1px solid var(--border); z-index: 90;
+    display: none; flex-direction: column;
+}
+.chat-panel.open { display: flex; }
+
+/* ═══ 头部 ═══ */
+.chat-panel-header {
+    flex-shrink: 0; padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-deep); display: flex;
+    align-items: center; justify-content: space-between;
+}
+.chat-panel-title { font-size: 0.85rem; color: #10b981; font-weight: 600; }
+
+/* ═══ 消息区 ═══ */
+.chat-panel-msgs {
+    flex: 1; overflow-y: auto; padding: 0.6rem 0.8rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+}
+.chat-panel-msgs::-webkit-scrollbar { width: 3px; }
+.chat-panel-msgs::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+
+/* ═══ 输入区 ═══ */
+.chat-panel-input {
+    flex-shrink: 0; padding: 0.5rem 0.8rem;
+    border-top: 1px solid var(--border); display: flex; gap: 0.4rem;
+}
+.chat-panel-input textarea {
+    flex: 1; background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 0.78rem;
+    padding: 0.4rem 0.5rem; resize: none; outline: none;
+    font-family: inherit;
+}
+.chat-panel-input textarea:focus { border-color: var(--accent); }
+.chat-panel-input button {
+    flex-shrink: 0; width: 36px; height: 36px; align-self: flex-end;
+    background: #10b981; color: #000; font-weight: 700; border: none;
+    border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+}
+.chat-panel-input button:hover { background: #34d399; }
+.chat-panel-input button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ═══ 消息气泡 ═══ */
+.chat-msg { display: flex; flex-direction: column; max-width: 95%; animation: fadeInUp 0.25s ease-out; }
+@keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.chat-msg.user { align-self: flex-end; }
+.chat-msg.assistant { align-self: flex-start; }
+.chat-msg-content { padding: 0.5rem 0.7rem; border-radius: 8px; font-size: 0.78rem; line-height: 1.5; word-break: break-word; }
+.chat-msg.user .chat-msg-content { background: rgba(0,212,255,0.12); color: var(--text); border: 1px solid rgba(0,212,255,0.2); }
+.chat-msg.assistant .chat-msg-content { background: rgba(16,185,129,0.08); color: #d1fae5; border: 1px solid rgba(16,185,129,0.2); }
+.chat-msg-content p { margin: 0 0 0.3rem; }
+.chat-msg-content p:last-child { margin-bottom: 0; }
+.chat-msg-content pre { font-size: 0.7rem; background: rgba(0,0,0,0.3); padding: 0.4rem; border-radius: 4px; overflow-x: auto; white-space: pre-wrap; max-height: 200px; }
+.chat-msg-content code { font-size: 0.7rem; }
+
+/* ═══ 工具调用卡片 ═══ */
+.tool-card { margin: 0.3rem 0; padding: 0.35rem 0.5rem; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: 5px; font-size: 0.7rem; }
+.tool-card-header { color: #f59e0b; font-weight: 600; margin-bottom: 0.15rem; }
+.tool-card-body { color: #b0b8d0; word-break: break-all; max-height: 100px; overflow-y: auto; }
+
+/* ═══ 打字指示器 ═══ */
+.typing-indicator { align-self: flex-start; padding: 0.4rem 0.7rem; display: flex; gap: 3px; }
+.typing-indicator span { width: 5px; height: 5px; border-radius: 50%; background: #10b981; animation: typingBounce 1.2s infinite; }
+.typing-indicator span:nth-child(2) { animation-delay: 0.15s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typingBounce { 0%,60%,100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }

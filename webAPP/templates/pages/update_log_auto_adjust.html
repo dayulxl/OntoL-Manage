@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}自动调整 — 更新记录{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="/static/components/alpine/alpineGrid.css?v={{ app_version }}">
+<style>
+.container{max-width:none!important;margin:0!important;padding:0!important}
+footer{display:none}
+.ul-layout{min-height:calc(100vh - 60px);background:var(--bg-deep);padding:1.5rem 2rem}
+.ul-page-title{font-size:1.05rem;font-weight:600;color:var(--accent);margin-bottom:1rem}
+.ul-detail-wrap{margin-top:1rem;border:1px solid rgba(34,197,94,.25);border-radius:8px;background:rgba(34,197,94,.03);overflow:hidden;display:none}
+.ul-detail-wrap.open{display:block}
+.ul-detail-hd{display:flex;align-items:center;gap:.5rem;padding:.5rem .8rem;background:rgba(34,197,94,.06);border-bottom:1px solid rgba(34,197,94,.15);font-size:.8rem;color:#22c55e;font-weight:600}
+.ul-detail-hd button{margin-left:auto;font-size:.7rem}
+.ul-detail-table{width:100%;border-collapse:collapse;font-size:.75rem}
+.ul-detail-table th{text-align:left;padding:.4rem .5rem;font-size:.68rem;background:rgba(0,212,255,.03);color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap}
+.ul-detail-table td{padding:.35rem .5rem;border-bottom:1px solid rgba(255,255,255,.03);color:var(--text);font-size:.75rem;word-break:break-all}
+.ul-detail-table tr:nth-child(even) td{background:rgba(255,255,255,.01)}
+.ul-detail-table .col-k{color:var(--text-dim);white-space:nowrap}
+.ul-detail-table .col-old{color:#ef4444}
+.ul-detail-table .col-new{color:#22c55e}
+.chg-badge{display:inline-block;padding:.1rem .35rem;border-radius:6px;font-size:.6rem;font-weight:600}
+.chg-added{background:rgba(34,197,94,.12);color:#22c55e}
+.chg-removed{background:rgba(239,68,68,.12);color:#ef4444}
+.chg-modified{background:rgba(245,158,11,.12);color:#f59e0b}
+.btn-ghost{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:.75rem}
+.btn-ghost:hover{color:var(--accent)}
+@media(max-width:900px){.ul-layout{padding:1rem}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="ul-layout">
+<div class="ul-page-title">🤖 自动调整</div>
+<div id="mainGrid"></div>
+<div class="ul-detail-wrap" id="detailWrap">
+<div class="ul-detail-hd">📝 调整明细 — <span id="detailTitle"></span><button class="btn-ghost" onclick="$('#detailWrap').removeClass('open')">✕ 关闭</button></div>
+<div style="overflow-x:auto" id="detailBody"></div>
+</div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script src="/static/components/alpine/alpinejs.min.js"></script>
+<script src="/static/components/alpine/alpineForm.js"></script>
+<script src="/static/components/alpine/alpineGrid.js"></script>
+<script src="/static/pages-js/update_log_auto_adjust.js?v={{ app_version }}"></script>
+{% endblock %}

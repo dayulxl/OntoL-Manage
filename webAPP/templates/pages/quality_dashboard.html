@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}本体数据治理质量 - OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+.qd-layout { min-height: calc(100vh - 60px); padding: 24px 32px 40px; background: var(--bg-deep); }
+.qd-content { max-width: 1520px; margin: 0 auto; }
+.qd-page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.qd-page-head h1 { margin: 0; color: var(--text); font-size: 1.5rem; font-weight: 650; }
+.qd-page-head p { margin: 6px 0 0; color: var(--text-dim); font-size: .85rem; }
+.qd-refresh-btn, .qd-detail-toggle { border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text); cursor: pointer; font: inherit; }
+.qd-refresh-btn { min-height: 34px; padding: 0 12px; font-size: .8rem; white-space: nowrap; }
+.qd-refresh-btn:hover:not(:disabled), .qd-refresh-btn:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.qd-refresh-btn:disabled { cursor: wait; opacity: .65; }
+
+.qd-gate { display: grid; grid-template-columns: 132px minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 20px 24px; border: 1px solid var(--border); border-left: 4px solid var(--accent); background: rgba(0, 212, 255, .025); }
+.qd-gate.blocked { border-left-color: #ef4444; background: rgba(239, 68, 68, .04); }
+.qd-score-ring { width: 112px; height: 112px; }
+.qd-score-ring .bg { fill: none; stroke: rgba(0, 212, 255, .12); stroke-width: 8; }
+.qd-score-ring .fg { fill: none; stroke-width: 8; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset .5s ease; }
+.qd-score-text { fill: var(--text); font-size: 1.9rem; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.qd-gate-copy h2 { margin: 0; color: var(--text); font-size: 1.05rem; }
+.qd-gate-copy p { margin: 6px 0 0; color: var(--text-dim); font-size: .85rem; }
+.qd-gate-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.qd-status, .qd-meta-chip, .qd-issue-count { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 4px; font-size: .75rem; font-weight: 600; }
+.qd-status.good { color: #22c55e; background: rgba(34, 197, 94, .13); }
+.qd-status.warning { color: #f59e0b; background: rgba(245, 158, 11, .13); }
+.qd-status.bad { color: #f87171; background: rgba(239, 68, 68, .13); }
+.qd-meta-chip { color: var(--text-dim); background: rgba(255, 255, 255, .04); }
+.qd-meta-chip.blocking { color: #f87171; background: rgba(239, 68, 68, .13); }
+.qd-gate-time { color: var(--text-dim); font-size: .74rem; text-align: right; white-space: nowrap; }
+
+.qd-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.qd-kpi, .qd-panel { border: 1px solid var(--border); background: rgba(0, 212, 255, .018); }
+.qd-kpi { min-height: 132px; padding: 16px; }
+.qd-kpi-head { display: flex; justify-content: space-between; gap: 8px; color: var(--text-dim); font-size: .78rem; }
+.qd-kpi-score { margin-top: 12px; color: var(--text); font-size: 1.5rem; font-weight: 700; }
+.qd-kpi-detail { min-height: 34px; margin-top: 4px; color: var(--text-dim); font-size: .72rem; line-height: 1.45; }
+.qd-kpi-bar { height: 4px; margin-top: 12px; overflow: hidden; background: rgba(255, 255, 255, .08); }
+.qd-kpi-bar span { display: block; height: 100%; transition: width .45s ease; }
+.qd-kpi.good .qd-kpi-bar span { background: #22c55e; }.qd-kpi.warning .qd-kpi-bar span { background: #f59e0b; }.qd-kpi.bad .qd-kpi-bar span { background: #ef4444; }
+
+.qd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.qd-panel { min-width: 0; padding: 16px; }
+.qd-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.qd-panel h2 { margin: 0; color: var(--text); font-size: .95rem; font-weight: 600; }
+.qd-panel-subtitle { color: var(--text-dim); font-size: .72rem; white-space: nowrap; }
+.qd-chart { min-height: 230px; }
+.qd-chart-empty, .qd-empty { display: grid; min-height: 150px; place-items: center; color: var(--text-dim); font-size: .82rem; text-align: center; }
+
+.qd-issues { display: grid; gap: 8px; }
+.qd-issue { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--border); background: rgba(255, 255, 255, .015); }
+.qd-issue-marker { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--accent); }
+.qd-issue.error .qd-issue-marker { background: #ef4444; }.qd-issue.warning .qd-issue-marker { background: #f59e0b; }
+.qd-issue-main { min-width: 0; color: var(--text); font-size: .8rem; line-height: 1.45; }
+.qd-issue-examples { display: block; margin-top: 3px; color: var(--text-dim); font-size: .72rem; overflow-wrap: anywhere; }
+.qd-issue-count { color: var(--text-dim); background: rgba(255, 255, 255, .06); }
+.qd-issue-link { display: block; margin-top: 5px; color: var(--accent); font-size: .75rem; text-decoration: none; white-space: nowrap; }
+.qd-issue-link:hover, .qd-issue-link:focus-visible { text-decoration: underline; outline: none; }
+
+.qd-assets { display: flex; flex-wrap: wrap; gap: 8px; }
+.qd-asset { min-width: 112px; padding: 10px 12px; border: 1px solid var(--border); color: var(--text-dim); font-size: .72rem; }
+.qd-asset strong { display: block; margin-bottom: 3px; color: var(--text); font-size: 1.05rem; }
+.qd-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.qd-table-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; font: inherit; text-align: left; }
+.qd-table-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.qd-table-toggle span { color: var(--text-dim); font-size: .75rem; transition: transform .2s ease; }
+.qd-table-toggle[aria-expanded="false"] span { transform: rotate(-90deg); }
+.qd-table-wrap { max-height: 320px; margin-top: 12px; overflow: auto; }.qd-table-wrap.hidden { display: none; }
+.qd-table { width: 100%; border-collapse: collapse; font-size: .74rem; }
+.qd-table th { position: sticky; top: 0; z-index: 1; padding: 8px; border-bottom: 1px solid var(--border); background: var(--bg-deep); color: var(--text-dim); font-size: .68rem; font-weight: 600; text-align: left; white-space: nowrap; }
+.qd-table td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: var(--text); vertical-align: top; }
+.qd-table .zero { color: #f87171; font-weight: 600; }.qd-empty-row { color: var(--text-dim) !important; text-align: center; }
+
+@media (max-width: 1100px) { .qd-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }.qd-gate { grid-template-columns: 112px minmax(0, 1fr); }.qd-gate-time { grid-column: 2; text-align: left; } }
+@media (max-width: 768px) { .qd-layout { padding: 16px; }.qd-page-head { align-items: center; }.qd-page-head p { display: none; }.qd-gate { grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 16px; }.qd-score-ring { width: 88px; height: 88px; }.qd-kpis, .qd-grid, .qd-details { grid-template-columns: 1fr; }.qd-gate-time { grid-column: 1 / -1; }.qd-panel-subtitle { display: none; } }
+@media (max-width: 420px) { .qd-page-head h1 { font-size: 1.2rem; }.qd-gate { grid-template-columns: 1fr; }.qd-score-ring { width: 76px; height: 76px; }.qd-gate-time { grid-column: auto; }.qd-issue { grid-template-columns: 8px minmax(0, 1fr); }.qd-issue-count, .qd-issue-link { grid-column: 2; justify-self: start; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="qd-layout"><div class="qd-content">
+  <header class="qd-page-head"><div><h1>本体数据治理质量</h1><p>以质量门禁、结构完整性和关系合法性为核心的治理视图</p></div><button class="qd-refresh-btn" id="refreshButton" type="button" onclick="loadQualityData()">刷新分析</button></header>
+  <section class="qd-gate" id="qualityGate" aria-live="polite">
+    <svg class="qd-score-ring" viewBox="0 0 120 120" aria-label="综合质量评分"><circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="scoreRing" cx="60" cy="60" r="52" stroke="#00d4ff" stroke-dasharray="326.7" stroke-dashoffset="326.7"/><text class="qd-score-text" x="60" y="60" id="scoreText">-</text></svg>
+    <div class="qd-gate-copy"><h2 id="gateTitle">正在执行本体质量预检</h2><p id="heroSummary">正在读取本体治理质量数据...</p><div class="qd-gate-meta"><span class="qd-status warning" id="heroStatus">分析中</span><span class="qd-meta-chip" id="issueTotal">-</span><span class="qd-meta-chip blocking" id="blockingTotal" hidden></span></div></div>
+    <div class="qd-gate-time">分析时间<br><span id="heroTime">-</span></div>
+  </section>
+  <section class="qd-kpis" id="kpiRow" aria-label="治理维度评分"></section>
+  <div class="qd-grid">
+    <section class="qd-panel"><div class="qd-panel-head"><h2>治理维度评分</h2><span class="qd-panel-subtitle">评分范围 0-100</span></div><div class="qd-chart" id="chart-scores"></div></section>
+    <section class="qd-panel"><div class="qd-panel-head"><h2>问题分布</h2><span class="qd-panel-subtitle">按治理维度聚合</span></div><div class="qd-chart" id="chart-issues"></div></section>
+  </div>
+  <div class="qd-grid">
+    <section class="qd-panel"><div class="qd-panel-head"><h2>本体资产构成</h2><span class="qd-panel-subtitle">按本体大类</span></div><div class="qd-chart" id="chart-model-kind"></div></section>
+    <section class="qd-panel"><div class="qd-panel-head"><h2>近 30 天治理变更</h2><span class="qd-panel-subtitle">仅显示业务数据变更</span></div><div class="qd-chart" id="chart-trend"></div></section>
+  </div>
+  <div class="qd-grid">
+    <section class="qd-panel"><div class="qd-panel-head"><h2>待处置治理问题</h2><span class="qd-panel-subtitle" id="issueGroupTotal"></span></div><div class="qd-issues" id="issuesList"></div></section>
+    <section class="qd-panel"><div class="qd-panel-head"><h2>治理资产概览</h2><span class="qd-panel-subtitle">活动记录</span></div><div class="qd-assets" id="assetCounts"></div></section>
+  </div>
+  <section class="qd-details" id="detailTables" aria-label="治理明细"></section>
+</div></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static-components', path='FrappeCharts/frappe-charts.min.js') }}"></script>
+<script>
+var C = 2 * Math.PI * 52, charts = {};
+var ASSET_LABELS = {model:'本体模型', model_attr:'本体属性', model_scene:'治理场景', scene_prompt:'场景提示词', cope_config:'推演副本', data_his:'治理变更'};
+var ISSUE_LINKS = {ontol_model:'/ontology-template', ontol_model_attr:'/ontology-template', ontol_model_scene:'/prompt-manager', ontol_scene_prompt:'/prompt-manager', ontol_data_his:'/update-log/model'};
+var PLACEHOLDER = {overall_score:0, summary:'正在读取本体治理质量数据...', generated_at:'-', quality_gate:{status:'loading', blocking_count:0}, dimensions:[], table_counts:{}, chart_data:{}, detail_tables:{}};
+function $id(id) { return document.getElementById(id); }
+function escHtml(value) { return String(value == null ? '' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function labelForScore(score) { return score >= 80 ? '治理良好' : score >= 60 ? '需要关注' : score >= 40 ? '需要改进' : '风险较高'; }
+function classForScore(score) { return score >= 80 ? 'good' : score >= 60 ? 'warning' : 'bad'; }
+loadQualityData();
+function loadQualityData() { var button = $id('refreshButton'); button.disabled = true; button.textContent = '分析中...'; renderAll(PLACEHOLDER); fetch('/api/v1/quality/report').then(function(response) { if (!response.ok) throw new Error('请求失败 (' + response.status + ')'); return response.json(); }).then(function(payload) { if (payload.code !== 200 || !payload.data) throw new Error('服务未返回有效质量报告'); renderAll(payload.data); }).catch(function(error) { $id('gateTitle').textContent = '质量分析暂不可用'; $id('heroSummary').textContent = error.message + '，请稍后重试。'; $id('heroStatus').textContent = '分析失败'; $id('heroStatus').className = 'qd-status bad'; }).finally(function() { button.disabled = false; button.textContent = '刷新分析'; }); }
+function renderAll(report) { renderHero(report); renderKPIs(report); renderIssues(report); renderAssets(report); renderDetails(report); renderCharts(report); }
+function renderHero(report) { var score = Math.round(report.overall_score || 0), gate = report.quality_gate || {}, blocked = gate.status === 'blocked', ring = $id('scoreRing'), tone = blocked ? '#ef4444' : score >= 80 ? '#22c55e' : score >= 60 ? '#f59e0b' : '#ef4444'; ring.setAttribute('stroke', tone); ring.setAttribute('stroke-dashoffset', C * (1 - score / 100)); $id('scoreText').textContent = report.generated_at === '-' ? '-' : score; $id('qualityGate').className = 'qd-gate' + (blocked ? ' blocked' : ''); $id('gateTitle').textContent = blocked ? '本体质量预检未通过' : report.generated_at === '-' ? '正在执行本体质量预检' : '本体质量预检通过'; $id('heroSummary').textContent = report.summary || ''; $id('heroTime').textContent = report.generated_at || '-'; var status = $id('heroStatus'); status.textContent = blocked ? '存在阻断问题' : labelForScore(score); status.className = 'qd-status ' + (blocked ? 'bad' : classForScore(score)); var total = 0; (report.dimensions || []).forEach(function(d) { total += d.issue_count || 0; }); $id('issueTotal').textContent = total + ' 项待处理'; var blocker = $id('blockingTotal'); blocker.hidden = !gate.blocking_count; blocker.textContent = gate.blocking_count ? gate.blocking_count + ' 项阻断' : ''; }
+function renderKPIs(report) { $id('kpiRow').innerHTML = (report.dimensions || []).map(function(d) { var count = d.issue_count || 0; return '<article class="qd-kpi ' + escHtml(d.status || 'warning') + '"><div class="qd-kpi-head"><span>' + escHtml(d.label) + '</span><span>' + (count ? count + ' 项问题' : '规则正常') + '</span></div><div class="qd-kpi-score">' + Math.round(d.score || 0) + '<small> 分</small></div><div class="qd-kpi-detail">' + escHtml(d.detail) + '</div><div class="qd-kpi-bar"><span style="width:' + Math.max(0, Math.min(100, d.score || 0)) + '%"></span></div></article>'; }).join(''); }
+function renderIssues(report) { var items = []; (report.dimensions || []).forEach(function(d) { (d.issues || []).forEach(function(issue) { items.push(issue); }); }); $id('issueGroupTotal').textContent = items.length ? items.length + ' 个问题组' : '暂无异常'; if (!items.length) { $id('issuesList').innerHTML = '<div class="qd-empty">当前未发现需要处置的治理问题</div>'; return; } $id('issuesList').innerHTML = items.map(function(issue) { var link = ISSUE_LINKS[issue.table], examples = issue.examples && issue.examples.length ? '<span class="qd-issue-examples">涉及：' + escHtml(issue.examples.join('、')) + '</span>' : ''; return '<article class="qd-issue ' + escHtml(issue.level || 'info') + '"><span class="qd-issue-marker" aria-hidden="true"></span><div class="qd-issue-main">' + escHtml(issue.msg) + examples + '</div><div>' + (issue.count ? '<span class="qd-issue-count">' + issue.count + ' 项</span>' : '') + (link ? '<a class="qd-issue-link" href="' + link + '">处理</a>' : '') + '</div></article>'; }).join(''); }
+function renderAssets(report) { var counts = report.table_counts || {}, html = ''; Object.keys(ASSET_LABELS).forEach(function(key) { html += '<div class="qd-asset"><strong>' + Number(counts[key] || 0) + '</strong>' + ASSET_LABELS[key] + '</div>'; }); $id('assetCounts').innerHTML = html; }
+function renderDetails(report) { var tables = report.detail_tables || {}, html = ''; html += tableSection('本体字段继承明细', 'model-attrs', true, ['模型', '类型', '直属字段', '继承字段', '有效字段'], (tables.model_attrs || []).map(function(model) { return [escHtml(model.name), escHtml(model.type), model.direct_attr_count, model.inherited_attr_count, '<strong class="' + (!model.effective_attr_count ? 'zero' : '') + '">' + model.effective_attr_count + '</strong>']; })); html += tableSection('场景治理覆盖', 'scene-prompts', false, ['场景', '来源', '提示词'], (tables.scene_prompts || []).map(function(scene) { return [escHtml(scene.name), escHtml(scene.is_system), scene.prompt_count]; })); html += tableSection('最近治理变更', 'recent-changes', false, ['时间', '节点', '操作'], (tables.recent_changes || []).map(function(change) { return [escHtml(change.create_time), escHtml(change.node_id), escHtml(change.action)]; })); $id('detailTables').innerHTML = html; }
+function tableSection(title, key, expanded, headers, rows) { var html = '<section class="qd-panel"><button class="qd-table-toggle" type="button" aria-expanded="' + expanded + '" aria-controls="wrap-' + key + '" onclick="toggleTable(\'' + key + '\', this)"><h2>' + escHtml(title) + '</h2><span aria-hidden="true">▼</span></button><div class="qd-table-wrap' + (expanded ? '' : ' hidden') + '" id="wrap-' + key + '"><table class="qd-table"><thead><tr>'; headers.forEach(function(header) { html += '<th scope="col">' + escHtml(header) + '</th>'; }); html += '</tr></thead><tbody>'; if (!rows.length) { html += '<tr><td class="qd-empty-row" colspan="' + headers.length + '">暂无记录</td></tr>'; } else { rows.forEach(function(row) { html += '<tr>' + row.map(function(value) { return '<td>' + value + '</td>'; }).join('') + '</tr>'; }); } return html + '</tbody></table></div></section>'; }
+function toggleTable(key, button) { var wrap = $id('wrap-' + key), open = button.getAttribute('aria-expanded') === 'true'; wrap.classList.toggle('hidden', open); button.setAttribute('aria-expanded', String(!open)); }
+function drawChart(key, selector, data, type, colors, suffix) { var target = $id(selector); target.innerHTML = ''; if (!data || !data.labels || !data.labels.length || !window.frappe) { target.innerHTML = '<div class="qd-chart-empty">暂无可展示的数据</div>'; return; } try { if (charts[key] && charts[key].destroy) charts[key].destroy(); charts[key] = new frappe.Chart('#' + selector, {data:data, type:type, height:220, colors:colors, barOptions:{spaceRatio:.35}, lineOptions:{regionFill:1, dotSize:4}, tooltipOptions:{formatTooltipY:function(value) { return value + suffix; }}, axisOptions:{xAxisMode:'tick', xIsSeries:true}}); } catch (error) { target.innerHTML = '<div class="qd-chart-empty">图表加载失败</div>'; } }
+function renderCharts(report) { var chartsData = report.chart_data || {}; drawChart('scores', 'chart-scores', chartsData.scores, 'bar', ['#00d4ff'], ' 分'); drawChart('issues', 'chart-issues', chartsData.issues, 'bar', ['#ef4444'], ' 项'); drawChart('model-kind', 'chart-model-kind', chartsData.model_kind, 'pie', ['#00d4ff','#22c55e','#f59e0b'], ' 个'); drawChart('trend', 'chart-trend', chartsData.trend, 'line', ['#22c55e'], ' 次'); }
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{# ── Node Data Transformation — English ── #}
+{% set i18n_node = {
+    # ── Node Types (M_*) ──
+    'M_ENTITY': 'Entity', 'M_SCENE': 'Scene', 'M_ACTOR': 'Actor',
+    'M_QUALITY': 'Quality', 'M_RULE': 'Rule', 'M_BEHAVIOR': 'Behavior',
+    'M_EXCEPTION': 'Exception',
+    # ── General Node Terms ──
+    'node': 'Node', 'entity': 'Entity', 'event': 'Event',
+    'ontology': 'Ontology', 'model': 'Model', 'template': 'Template', 'scene': 'Scene',
+    'actor': 'Actor', 'behavior': 'Behavior', 'rule': 'Rule',
+    'exception': 'Exception', 'quality': 'Quality',
+    # ── Reasoning / Wargame ──
+    'reasoning': 'Reasoning', 'inference': 'Inference', 'wargame': 'Wargame',
+    'sandbox': 'Sandbox', 'cope': 'Copy', 'copy_version': 'Copy Version',
+    'graph': 'Graph',
+    # ── Node Properties ──
+    'snowflake_id': 'ID', 'source_id': 'Source ID',
+    'inference_state': 'Inference State', 'copy_state': 'Copy State',
+    'confidence': 'Confidence', 'ont_type': 'Ontology Type',
+    'precondition': 'Precondition', 'precondition_val': 'Precondition Result',
+    'precondition_msg': 'Precondition Message', 'execution': 'Execution',
+    'execution_val': 'Execution Result', 'execution_msg': 'Execution Message',
+    'impacted_by': 'Impacted By', 'impact_oneself': 'Self Behavior', 'description': 'Description',
+    'name': 'Name', 'code': 'Code', 'version': 'Version',
+    'create_time': 'Create Time', 'update_time': 'Update Time',
+    # ── Inference State ──
+    'state_00': 'Pending', 'state_01': 'Running', 'state_02': 'Done',
+    'state_03': 'Deleted', 'state_04': 'Blocked/Stopped', 'state_06': 'Awaiting Trigger',
+    'state_07': 'Triggering', 'state_08': 'Triggered', 'state_09': 'Trigger Failed',
+    'state_10': 'Disabled/Invalid',
+} %}

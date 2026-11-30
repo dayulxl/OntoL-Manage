@@ -1,0 +1,191 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   OntoL 白天主题 — 与 main.css（黑夜）成对，通过 <link disabled> 切换
+   原则: 本文件只覆写颜色，不重复结构样式。变量用 :root 统一管理。
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --primary:      #2563eb;
+    --primary-glow: rgba(37, 99, 235, 0.2);
+    --bg-deep:      #ffffff;
+    --bg-mid:       #f1f5f9;
+    --bg-card:      rgba(255, 255, 255, 0.98);
+    --text:         #111827;
+    --text-dim:     #64748b;
+    --text-hard:    #111827;
+    --border:       rgba(148, 163, 184, 0.35);
+    --border-glow:  rgba(37, 99, 235, 0.35);
+    --accent:       #2563eb;
+    --accent2:      #7c3aed;
+    /* 组件背景（覆写黑夜值） */
+    --bg-layout:    #f8fafc;
+    --bg-modal:     #ffffff;
+    --bg-toolbar:   #ffffff;
+    --bg-input:     #f1f5f9;
+    --bg-sidebar:   #f1f5f9;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #ffffff;
+    color: var(--text);
+    line-height: 1.6; min-height: 100vh;
+}
+body::before { display: none; }
+
+/* ── 1. 导航栏 ── */
+.navbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem; min-height: 60px;
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.navbar a { color: var(--text-dim); text-decoration: none; margin-left: 1.2rem; font-size: 1.1rem; transition: color 0.2s; position: relative; }
+.navbar a:hover, .navbar a.active { color: var(--accent); }
+.navbar a.active { font-weight: 600; }
+.navbar a.active::after { content: ""; position: absolute; bottom: -4px; left: 0; right: 0; height: 2px; background: var(--accent); border-radius: 1px; }
+.navbar a.brand { font-weight: 800; font-size: 1.15rem; color: var(--accent); letter-spacing: 0.5px; margin-left: 0; }
+
+/* ── 2. 下拉菜单 ── */
+.nav-links .nav-item .dropdown,
+.navbar .nav-user .nav-user-dropdown {
+    background: #ffffff !important; border: 1px solid #e2e8f0 !important; box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+}
+.nav-links .nav-item .dropdown a,
+.navbar .nav-user .nav-user-dropdown a { color: #374151 !important; border-bottom: 1px solid #f1f5f9 !important; }
+.nav-links .nav-item .dropdown a:hover,
+.navbar .nav-user .nav-user-dropdown a:hover { background: #f1f5f9 !important; color: #2563eb !important; }
+
+/* ── 3. 卡片 / 表格 / 表单 （覆写暗色配件） ── */
+.container { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; position: relative; z-index: 1; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 8px rgba(0,0,0,0.06); }
+.card:hover { border-color: var(--border-glow); box-shadow: 0 2px 16px rgba(37, 99, 235, 0.08); }
+h1, h2, h3 { color: #111827; font-weight: 700; }
+h1 { font-size: 1.8rem; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 1rem; }
+h2 { font-size: 1.35rem; margin-bottom: 0.75rem; } h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; background: var(--bg-card); border-radius: 8px; overflow: hidden; }
+th, td { padding: 0.85rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+th { background: rgba(37, 99, 235, 0.04); font-weight: 600; color: var(--accent); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+tr:hover td { background: rgba(37, 99, 235, 0.02); }
+a { color: var(--accent); }
+button, .btn { display: inline-block; padding: 0.6rem 1.4rem; border: 1px solid var(--accent); border-radius: 6px; background: rgba(37, 99, 235, 0.08); color: var(--accent); font-size: 0.9rem; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+button:hover, .btn:hover { background: rgba(37, 99, 235, 0.15); }
+input, textarea, select { background: #ffffff; border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 0.6rem 0.8rem; font-size: 0.9rem; font-family: inherit; transition: border-color 0.2s; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+footer { text-align: center; padding: 2rem; color: var(--text-dim); font-size: 0.8rem; position: relative; z-index: 1; border-top: 1px solid var(--border); margin-top: 3rem; }
+.placeholder-page { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50vh; text-align: center; }
+.placeholder-page .icon { font-size: 4rem; margin-bottom: 1rem; opacity: 0.5; }
+.placeholder-page p { color: var(--text-dim); margin-top: 0.5rem; }
+.tech-line { height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); margin: 2rem 0; opacity: 0.3; }
+
+/* ── 4. 弹窗（全局覆写白色文字 → 深色） ── */
+.modal-box h4,
+.al-stat-card .val,
+.qd-kpi .kpi-val, .qd-hero-info h2,
+.intel-empty h2, .ot-empty h2 { color: #111827 !important; }
+textarea#jsonEditor { color: #1e293b !important; }
+
+/* ── 5. 侧边栏（graph_sidebar 组件） ── */
+.sidebar,
+.sidebar.open { background: #ffffff !important; border-left-color: rgba(0,0,0,0.06) !important; }
+.sidebar-header { background: #ffffff !important; border-bottom-color: rgba(0,0,0,0.06) !important; }
+.sidebar-body { background: #ffffff !important; color: #111827 !important; }
+.sidebar-footer { background: #f8fafc !important; border-top-color: rgba(0,0,0,0.06) !important; }
+.sidebar input, .sidebar textarea, .sidebar select { background: #f8fafc !important; color: #111827 !important; border-color: rgba(0,0,0,0.1) !important; }
+.sidebar label { color: #4b5563 !important; }
+.sidebar h3, .sidebar h4 { color: #111827 !important; }
+.sidebar details summary { color: #4b5563 !important; }
+.sidebar .props-table td { color: #374151 !important; border-bottom-color: rgba(0,0,0,0.06) !important; }
+.sidebar .close-btn { color: #64748b !important; }
+
+/* ── 6. ReactFlow 画布 & 节点 ── */
+.react-flow__background, .react-flow__renderer, .react-flow,
+.react-flow__pane { background: #ffffff !important; }
+.react-flow__node { color: #1e293b !important; }
+.react-flow__node .node-label { color: #1e293b !important; }
+.react-flow__node .node-row:hover .node-label { color: #000 !important; text-shadow: none !important; }
+.react-flow__node.selected { box-shadow: none !important; }
+.react-flow__nodesselection-rect { background: rgba(37,99,235,0.05) !important; border: 1px solid rgba(37,99,235,0.2) !important; }
+.node-code-tag { color: #475569 !important; }
+.node-row { background: transparent !important; }
+.node-Entity, .node-Behavior, .node-Rule, .node-Scene,
+.node-Actor, .node-Exception, .node-Quality, .node-Event, .node-Template { color: #1e293b !important; }
+.node-default { color: #475569 !important; }
+.node-dot-Entity    { background: rgba(245,158,11,0.55) !important; }
+.node-dot-Behavior  { background: rgba(59,130,246,0.55) !important; }
+.node-dot-Rule      { background: rgba(139,92,246,0.55) !important; }
+.node-dot-Scene     { background: rgba(16,185,129,0.55) !important; }
+.node-dot-Actor     { background: rgba(239,68,68,0.55) !important; }
+.node-dot-Exception { background: rgba(249,115,22,0.55) !important; }
+.node-dot-Quality   { background: rgba(6,182,212,0.55) !important; }
+.node-dot-Event     { background: rgba(234,179,8,0.55) !important; }
+.node-dot-Template  { background: rgba(107,114,128,0.55) !important; }
+.node-dot-default   { background: rgba(100,116,139,0.55) !important; }
+
+/* ── 7. wargame 工具栏 ── */
+.toolbar { background: #ffffff !important; border-bottom-color: #e2e8f0 !important; }
+.toolbar button.wargame-btn { color: #d97706 !important; border-color: #d97706 !important; }
+.toolbar .hint { color: #64748b !important; }
+
+/* ── 8. chat 页面 ── */
+.msg.user { color: #111827 !important; }
+.reasoner-panel { color: #374151 !important; }
+.reasoner-panel .reasoner-params { color: #374151 !important; }
+.reasoner-panel .reasoner-result { color: #374151 !important; }
+.reasoner-panel .reasoner-empty { color: #64748b !important; }
+.reasoner-panel .reasoner-list li { color: #374151 !important; }
+.reasoner-panel .reasoner-list li .call-time { color: #64748b !important; }
+.reasoner-panel .close-btn { color: #64748b !important; }
+.reasoner-panel .close-btn:hover { color: #2563eb !important; }
+
+/* ── 9. 其他页面小组件 ── */
+.dm-sidebar-item:hover { color: var(--accent) !important; }
+.sd-toolbar .btn-add, .sm-toolbar .btn-add, .sp-toolbar .btn-add { background: var(--accent) !important; color: #fff !important; }
+
+/* ── 10. Grid.js 表格（sys_users 等页面） ── */
+.su-grid-wrap .gridjs-tbody,
+.su-grid-wrap .gridjs-td { background-color: transparent !important; }
+.su-grid-wrap .gridjs-td { color: #111827 !important; border-bottom-color: rgba(0,0,0,0.06) !important; }
+.su-grid-wrap .gridjs-th { background: rgba(37,99,235,0.04) !important; color: var(--accent) !important; border-bottom-color: rgba(0,0,0,0.08) !important; }
+.su-grid-wrap .gridjs-th-content { color: var(--accent) !important; }
+.su-grid-wrap .gridjs-th-sort { color: #64748b !important; }
+.su-grid-wrap .gridjs-th-sort:hover,
+.su-grid-wrap .gridjs-th-sort:focus { background-color: rgba(37,99,235,0.06) !important; }
+.su-grid-wrap .gridjs-tr:hover .gridjs-td { background: rgba(37,99,235,0.02) !important; }
+.su-grid-wrap .gridjs-tr-selected td { background-color: rgba(37,99,235,0.06) !important; }
+.su-grid-wrap .gridjs-wrapper { border-color: rgba(0,0,0,0.08) !important; background: #ffffff !important; box-shadow: 0 1px 3px rgba(0,0,0,0.06) !important; }
+.su-grid-wrap .gridjs-container { color: #111827 !important; }
+.su-grid-wrap .gridjs-pagination .gridjs-pages button { background: #ffffff !important; border-color: rgba(0,0,0,0.1) !important; color: #374151 !important; }
+.su-grid-wrap .gridjs-pagination .gridjs-pages button:hover { background: #f1f5f9 !important; color: #2563eb !important; border-color: #2563eb !important; }
+.su-grid-wrap .gridjs-pagination .gridjs-pages button.gridjs-currentPage { background: var(--accent) !important; color: #ffffff !important; border-color: var(--accent) !important; }
+.su-grid-wrap .gridjs-pagination .gridjs-pages button:disabled { background: #f8fafc !important; color: #94a3b8 !important; }
+.su-grid-wrap .gridjs-summary { color: #64748b !important; }
+
+/* ── 11. Upload 解析弹窗增强元素（实体卡片/关系属性/AI面板） ── */
+.entity-card { background: #ffffff !important; border-color: rgba(0,0,0,0.08) !important; }
+.entity-card:hover { border-color: var(--accent) !important; }
+.entity-card-name { color: #111827 !important; }
+.entity-card-domain .ec-domain-type { color: #16a34a !important; background: rgba(22,163,74,0.1) !important; }
+.entity-card-domain .ec-domain-code { color: var(--accent) !important; background: rgba(37,99,235,0.06) !important; }
+.entity-card-props-table td { border-bottom-color: rgba(0,0,0,0.06) !important; }
+.entity-card-props-table .ept-key { color: var(--accent) !important; }
+.entity-card-props-table .ept-val { color: #4b5563 !important; }
+.entity-card-props-table .ept-expand-toggle { color: var(--accent) !important; }
+.rel-row-wrap { background: rgba(37,99,235,0.02) !important; border-color: rgba(0,0,0,0.08) !important; }
+.rel-props-table .rpt-key { color: var(--accent) !important; }
+.rel-props-table .rpt-val { color: #4b5563 !important; }
+.rel-row-main .rel-subject { color: #d97706 !important; }
+.rel-row-main .rel-arrow { color: var(--accent) !important; }
+.rel-row-main .rel-object { color: #16a34a !important; }
+.ai-edit-section { background: rgba(255,255,255,0.96) !important; border-top-color: rgba(0,0,0,0.08) !important; box-shadow: 0 -2px 12px rgba(0,0,0,0.08) !important; }
+.ai-edit-header { background: rgba(37,99,235,0.03) !important; }
+.ai-edit-msg.user { background: rgba(37,99,235,0.08) !important; border-color: rgba(37,99,235,0.2) !important; color: #111827 !important; }
+.ai-edit-msg.assistant { background: #ffffff !important; border-color: rgba(0,0,0,0.08) !important; color: #111827 !important; }
+.ai-edit-input-row textarea, .ai-edit-input-row .ae-model-select { background: #ffffff !important; border-color: rgba(0,0,0,0.1) !important; color: #111827 !important; }
+.ai-edit-input-row textarea:focus { border-color: var(--accent) !important; }
+.ai-edit-input-row .ae-btn-send { background: rgba(37,99,235,0.08) !important; }
+.ai-edit-input-row .ae-btn-undo { color: #4b5563 !important; }
+.ai-edit-input-row .ae-btn-undo:hover { color: var(--accent) !important; }

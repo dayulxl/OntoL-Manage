@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block title %}AI 对话 — LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── 聊天页覆盖 base.html ── */
+main.container {
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0.5rem;
+    height: calc(100vh - 60px);
+}
+footer { display: none; }
+
+/* ── 三栏布局：对话记录 18% | 聊天窗口 60% | 推理结果 22% ── */
+.chat-app {
+    display: flex;
+    height: 100%;
+    width: 100%;
+    gap: 0;
+}
+
+/* ── 左侧边栏 ── */
+.chat-sidebar {
+    width: 18%;
+    min-width: 220px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-right: 1px solid rgba(0, 212, 255, 0.2);
+    border-radius: 8px 0 0 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.sidebar-header {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.sidebar-header h3 {
+    font-size: 0.9rem;
+    color: var(--accent);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.sidebar-header h3 .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--primary-glow);
+}
+
+.new-chat-btn {
+    width: 100%;
+    padding: 0.55rem 1rem;
+    background: rgba(0, 212, 255, 0.12);
+    color: var(--accent);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.new-chat-btn:hover {
+    background: rgba(0, 212, 255, 0.22);
+    box-shadow: 0 0 12px var(--primary-glow);
+}
+
+.conversation-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.5rem;
+}
+
+.conversation-list::-webkit-scrollbar { width: 3px; }
+.conversation-list::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+
+.conv-item {
+    padding: 0.65rem 0.75rem;
+    margin-bottom: 0.25rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.conv-item:hover {
+    background: rgba(0, 212, 255, 0.06);
+    border-color: rgba(0, 212, 255, 0.12);
+}
+
+.conv-item.active {
+    background: rgba(0, 212, 255, 0.1);
+    border-color: rgba(0, 212, 255, 0.3);
+    box-shadow: 0 0 8px rgba(0, 212, 255, 0.08);
+}
+
+.conv-item .conv-title {
+    font-size: 0.82rem;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 24px;
+}
+
+.conv-item .conv-meta {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: space-between;
+}
+
+.conv-item .conv-delete, .conv-item .conv-edit {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 2px 4px;
+    border-radius: 3px;
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+    line-height: 1;
+}
+
+.conv-item:hover .conv-delete, .conv-item:hover .conv-edit { opacity: 1; }
+
+.sidebar-footer {
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+/* ── 中间主对话区 ── */
+.chat-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-left: none;
+    border-radius: 0;
+    background: var(--bg-input);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.chat-main-header {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+
+.chat-main-header .conv-label {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.chat-main-header .conv-label .uuid {
+    font-family: monospace;
+    font-size: 0.7rem;
+    color: rgba(0, 212, 255, 0.5);
+}
+
+/* ── 对外 API 入口 ── */
+.chat-share-wrap {
+    position: relative;
+}
+.chat-share-btn {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--border-glow);
+    border-radius: 6px;
+    background: var(--bg-card);
+    color: var(--accent);
+    font-size: 0.78rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+}
+.chat-share-btn:hover {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+}
+.chat-share-popup {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 380px;
+    max-width: calc(100vw - 2rem);
+    background: var(--bg-modal);
+    border: 1px solid var(--border-glow);
+    border-radius: 8px;
+    padding: 1rem;
+    z-index: 1001;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+.chat-share-popup.open {
+    display: block;
+}
+.chat-share-popup h4 {
+    margin: 0 0 0.5rem 0;
+    font-size: 0.85rem;
+    color: var(--accent);
+}
+.chat-share-popup .api-url {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.35rem 0.5rem;
+    font-family: monospace;
+    font-size: 0.72rem;
+    color: var(--text);
+    word-break: break-all;
+    margin-bottom: 0.6rem;
+}
+.chat-share-popup .api-url .copy-btn {
+    flex-shrink: 0;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.68rem;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--bg-card);
+    color: var(--text-dim);
+    cursor: pointer;
+}
+.chat-share-popup .api-url .copy-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+.chat-share-popup .api-code {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.5rem 0.65rem;
+    font-family: monospace;
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 120px;
+    overflow-y: auto;
+    margin-bottom: 0.4rem;
+}
+.chat-share-popup .api-note {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+}
+
+/* ── 消息区域 ── */
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.25rem;
+}
+
+.chat-messages::-webkit-scrollbar { width: 4px; }
+.chat-messages::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+
+/* 空状态 */
+.chat-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-dim);
+    text-align: center;
+    gap: 0.5rem;
+}
+
+.chat-empty .empty-icon { font-size: 3rem; opacity: 0.3; }
+.chat-empty .empty-text { font-size: 0.9rem; }
+.chat-empty .empty-hint { font-size: 0.75rem; opacity: 0.6; }
+
+/* ── 消息气泡 ── */
+.msg { margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 8px; max-width: 100%; line-height: 1.7; }
+.msg.user { background: rgba(0, 212, 255, 0.2); color: #fff; margin-left: auto; border: 1px solid rgba(0, 212, 255, 0.25); }
+.msg.assistant { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); }
+.msg .role { font-size: 0.75rem; font-weight: 700; margin-bottom: 0.25rem; opacity: 0.5; }
+.msg .content { white-space: pre-wrap; word-break: break-word; font-size: 0.95rem; }
+.msg .content p { margin: 0.4rem 0; }
+.msg .content h2,.msg .content h3 { color: var(--accent); margin: 0.8rem 0 0.3rem; }
+.msg .content code { background: rgba(0,212,255,0.1); padding: 0.1rem 0.3rem; border-radius: 3px; font-size: 0.8rem; }
+.msg .content pre { background: var(--bg-input); padding: 0.6rem; border-radius: 6px; overflow-x: auto; font-size: 0.78rem; border: 1px solid rgba(0,212,255,0.1); }
+
+/* ── 推理步骤指示器 ── */
+.pipeline-steps { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.pipeline-step { font-size: 0.68rem; padding: 0.15rem 0.5rem; border-radius: 10px;
+    background: rgba(0,212,255,0.06); border: 1px solid var(--border); color: var(--text-dim); }
+.pipeline-step.active { background: var(--border); border-color: var(--accent); color: var(--accent); animation: pulse 1.5s infinite; }
+.pipeline-step.done { background: rgba(34,197,94,0.12); border-color: #22c55e; color: #22c55e; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── 工具调用卡片 ── */
+.tool-call { margin: 0.4rem 0; border: 1px solid rgba(245,158,11,0.2); border-radius: 6px; overflow: hidden; font-size: 0.75rem; }
+.tool-call-header { padding: 0.3rem 0.6rem; background: rgba(245,158,11,0.1); cursor: pointer;
+    display: flex; align-items: center; gap: 0.4rem; }
+.tool-call-header .tool-icon { font-size: 0.85rem; }
+.tool-call-header .tool-name { color: #f59e0b; font-weight: 600; }
+.tool-call-header .tool-args { color: var(--text-dim); font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex:1; }
+.tool-call-body { padding: 0.4rem 0.6rem; background: rgba(0,0,0,0.2); max-height: 160px; overflow-y: auto;
+    font-family: monospace; font-size: 0.7rem; color: var(--text-dim); white-space: pre-wrap; word-break: break-all; display: none; }
+.tool-call.open .tool-call-body { display: block; }
+.tool-call-body::-webkit-scrollbar { width: 3px; }
+.tool-call-body::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.12); border-radius: 2px; }
+
+/* ── 输入区域 ── */
+.chat-input-wrap {
+    padding: 1.25rem 1.25rem 1.5rem;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.model-bar { display: flex; gap: 1rem; align-items: center; justify-content: center; margin-bottom: 1rem; font-size: 0.85rem; color: var(--text); }
+.model-bar select { padding: 0.35rem 0.6rem; border: 1px solid var(--border); border-radius: 4px;
+    background: var(--bg-input); color: var(--text); font-size: 0.85rem; }
+
+.chat-input-area { display: flex; gap: 0.5rem; align-items: stretch; }
+.chat-input-area textarea { flex: 1; padding: 0.85rem 1rem; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 0.95rem; resize: none; font-family: inherit;
+    background: var(--bg-input); color: var(--text); min-height: 80px; }
+    background: var(--bg-input); color: var(--text); }
+.chat-input-area textarea:focus { border-color: var(--accent); box-shadow: 0 0 10px var(--primary-glow); outline: none; }
+.chat-input-area button { padding: 0.6rem 1.5rem; background: var(--border); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 8px; font-size: 1rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; align-self: stretch; }
+.chat-input-area button:hover { background: rgba(0, 212, 255, 0.25); box-shadow: 0 0 16px var(--primary-glow); }
+.chat-input-area button:disabled { opacity: 0.4; cursor: not-allowed; }
+.chat-input-area button.stop { background: rgba(239, 68, 68, 0.15); border-color: #ef4444; color: #ef4444; display: none; }
+
+.streaming-indicator { display: none; color: #00d4ff; font-size: 0.75rem; margin-left: 0.5rem; }
+
+/* ── 推理结果面板 — 右侧固定第三栏 ── */
+.chat-reasoner-panel {
+    width: 22%;
+    min-width: 220px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-left: 1px solid rgba(0,212,255,0.25);
+    border-radius: 0 8px 8px 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.chat-reasoner-panel .rp-header {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+.chat-reasoner-panel .rp-header .rp-title {
+    font-size: 0.82rem;
+    color: #10b981;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.chat-reasoner-panel .rp-header .rp-title .rp-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 6px rgba(16,185,129,0.4);
+}
+.chat-reasoner-panel .rp-header .rp-meta {
+    font-size: 0.62rem;
+    color: var(--text-dim);
+}
+.chat-reasoner-panel .rp-header .rp-clear-btn {
+    background: none; border: none; color: var(--text-dim);
+    font-size: 0.9rem; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+}
+.chat-reasoner-panel .rp-header .rp-clear-btn:hover { color: #ef4444; }
+.chat-reasoner-panel .rp-cards {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0.6rem;
+}
+.chat-reasoner-panel .rp-cards::-webkit-scrollbar { width: 3px; }
+.chat-reasoner-panel .rp-cards::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+.chat-reasoner-panel .rp-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; color: var(--text-dim); text-align: center; gap: 0.4rem; font-size: 0.8rem;
+}
+.chat-reasoner-panel .rp-cards .icard {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    border-radius: 8px; padding: 0.55rem; font-size: 0.7rem;
+    background: var(--bg-card); border: 2px solid rgba(245,158,11,0.35);
+    overflow: hidden;
+}
+.chat-reasoner-panel .rp-cards .icard.blocked { border-color: rgba(239,68,68,0.5); }
+.chat-reasoner-panel .rp-cards .icard .icard-hd {
+    font-weight: 700; margin-bottom: 0.3rem; padding-bottom: 0.2rem;
+    border-bottom: 1px solid rgba(245,158,11,0.1);
+}
+.chat-reasoner-panel .rp-cards .icard .icard-hd.ok { color: #f59e0b; }
+.chat-reasoner-panel .rp-cards .icard .icard-hd.fail { color: #ef4444; }
+.chat-reasoner-panel .rp-cards .icard .icard-row {
+    font-size: 0.6rem; padding: 0.05rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    display: flex; gap: 0.3rem;
+}
+.chat-reasoner-panel .rp-cards .icard .icard-row .ik { color: #60a5fa; flex-shrink: 0; }
+.chat-reasoner-panel .rp-cards .icard .icard-row .iv { color: var(--text-dim); word-break: break-all; }
+.chat-reasoner-panel .rp-cards .icard details { margin-top: 0.25rem; }
+.chat-reasoner-panel .rp-cards .icard details summary { cursor: pointer; font-size: 0.6rem; color: var(--accent); }
+.chat-reasoner-panel .rp-cards .icard details pre {
+    white-space: pre-wrap; word-break: break-all; font-size: 0.55rem;
+    color: var(--text-dim); max-height: 100px; overflow-y: auto;
+    margin-top: 0.2rem; padding: 0.3rem; background: rgba(0,0,0,0.15); border-radius: 4px;
+}
+
+/* ── 确认对话框 ── */
+.modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6); z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+}
+.modal-box {
+    background: var(--bg-modal);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+    border-radius: 10px;
+    padding: 1.5rem;
+    max-width: 360px;
+    width: 90%;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+.modal-box h4 { color: var(--text); margin-bottom: 0.75rem; }
+.modal-box p { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 1.25rem; }
+.modal-box .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.modal-box .modal-actions button { padding: 0.45rem 1rem; font-size: 0.8rem; }
+.modal-box .btn-danger { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #ef4444; }
+.modal-box .btn-danger:hover { background: rgba(239,68,68,0.25); }
+.modal-box .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-dim); }
+
+/* ── 场景选择器 ── */
+.scene-selector { max-height: 300px; overflow-y: auto; margin: 0.75rem 0; }
+.scene-selector::-webkit-scrollbar { width: 3px; }
+.scene-selector::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+.scene-check-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.6rem; border-radius: 6px; cursor: pointer; transition: all 0.15s; border: 1px solid transparent; margin-bottom: 0.2rem; }
+.scene-check-item:hover { background: rgba(0,212,255,0.05); border-color: rgba(0,212,255,0.1); }
+.scene-check-item.selected { background: rgba(0,212,255,0.08); border-color: rgba(0,212,255,0.25); }
+.scene-check-item input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+.scene-check-item .sc-info { flex: 1; }
+.scene-check-item .sc-name { font-size: 0.85rem; color: var(--text); }
+.scene-check-item .sc-desc { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.1rem; }
+.scene-check-item .sc-badge { font-size: 0.6rem; padding: 0.1rem 0.4rem; border-radius: 3px; background: rgba(124,58,237,0.2); color: var(--accent2); }
+.scene-tag { display: inline-block; font-size: 0.65rem; padding: 0.1rem 0.5rem; border-radius: 8px; background: rgba(124,58,237,0.15); color: var(--accent2); margin-right: 0.3rem; margin-bottom: 0.2rem; }
+
+/* ── 对话列表场景名 ── */
+.conv-item .conv-scenes { font-size: 0.65rem; color: var(--accent2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.15rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-app">
+    <!-- ═══ 左侧边栏：对话列表 ═══ -->
+    <aside class="chat-sidebar">
+        <div class="sidebar-header">
+            <h3><span class="dot"></span> 对话记录</h3>
+            <button class="new-chat-btn" onclick="newConversation()">
+                <span>＋</span> 新建对话
+            </button>
+        </div>
+        <div class="conversation-list" id="conversationList">
+            <!-- JS 动态渲染 -->
+        </div>
+        <div class="sidebar-footer">
+            <span id="convCount">0 个对话</span> · 元数据存于数据库 · 消息存于浏览器
+        </div>
+    </aside>
+
+    <!-- ═══ 右侧主对话区 ═══ -->
+    <div class="chat-main">
+        <div class="chat-main-header">
+            <div class="conv-label">
+                当前对话 <span class="uuid" id="currentChatId">—</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.75rem;">
+                <!-- 对外 API 连接 -->
+                <div class="chat-share-wrap">
+                    <button class="chat-share-btn" onclick="var p=document.getElementById('sharePopup');p.classList.toggle('open');event.stopPropagation()">🔗 对外连接</button>
+                    <div class="chat-share-popup" id="sharePopup" onclick="event.stopPropagation()">
+                        <h4>API 调用方式</h4>
+                        <div style="font-size:0.72rem;color:var(--text-dim);margin-bottom:0.5rem;">当前对话 ID: <code id="shareChatId" style="color:var(--accent);">—</code></div>
+                        <div class="api-url">
+                            <span id="shareUrl">—</span>
+                            <button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('shareUrl').textContent);this.textContent='✓';setTimeout(()=>this.textContent='复制',1500)">复制</button>
+                        </div>
+                        <div class="api-note" style="margin-bottom:0.5rem;"><strong>SSE 流式端点</strong>，curl 示例：</div>
+                        <div class="api-code" id="curlExample">—</div>
+                    </div>
+                </div>
+                <span id="streaming-indicator" class="streaming-indicator">● 生成中...</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="messages">
+            <div class="chat-empty" id="chatEmpty">
+                <div class="empty-icon">💬</div>
+                <div class="empty-text">选择或创建一个对话开始聊天</div>
+                <div class="empty-hint">点击左侧「＋ 新建对话」或选择历史对话</div>
+            </div>
+        </div>
+
+        <div class="chat-input-wrap">
+            <div class="model-bar">
+                <label>模型:
+                    <select id="model-select">
+                        {% for group in model_groups %}
+                        <optgroup label="{{ group.label }}">
+                            {% for m in group.models %}
+                            <option value="{{ m.id }}" {% if m.id == default_model %}selected{% endif %}>
+                                {{ m.name }}
+                            </option>
+                            {% endfor %}
+                        </optgroup>
+                        {% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div class="chat-input-area">
+                <textarea id="input" rows="6" placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+                          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+                <button id="send-btn" onclick="send()">发送</button>
+                <button id="stop-btn" class="stop" onclick="stop()">停止</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ 推理结果面板（右侧固定第三栏） ═══ -->
+    <div class="chat-reasoner-panel" id="inferPanel">
+        <div class="rp-header">
+            <div>
+                <span class="rp-title"><span class="rp-dot"></span> 推理结果</span>
+                <span class="rp-meta" id="inferMeta">—</span>
+            </div>
+            <button class="rp-clear-btn" onclick="document.getElementById('inferCards').innerHTML='<div class=rp-empty>推理结果将在此处以卡片展示</div>';document.getElementById('inferMeta').textContent='—'" title="清空">✕</button>
+        </div>
+        <div class="rp-cards" id="inferCards">
+            <div class="rp-empty">推理结果将在此处以卡片展示</div>
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认对话框 -->
+<div id="deleteModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+        <h4>删除对话</h4>
+        <p id="deleteModalMsg">确定要删除这个对话吗？此操作不可恢复。</p>
+        <div class="modal-actions">
+            <button class="btn-ghost" onclick="closeDeleteModal()">取消</button>
+            <button class="btn-danger" id="deleteConfirmBtn" onclick="confirmDelete()">删除</button>
+        </div>
+    </div>
+</div>
+
+<!-- 场景选择器对话框 -->
+<div id="sceneSelectModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box" style="max-width:520px;">
+        <h4>📋 新建对话</h4>
+        <label style="display:block;font-size:0.78rem;color:var(--text-dim);margin-bottom:0.3rem;">对话名称</label>
+        <input id="newChatNameInput" type="text" value="新对话" placeholder="输入对话名称" style="width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text);margin-bottom:0.8rem;font-size:0.85rem;" />
+        <p style="color:var(--text-dim);font-size:0.8rem;">为对话选择一个或多个场景（多选）</p>
+        <div class="scene-selector" id="sceneCheckList">
+            <div style="text-align:center;padding:1rem;color:var(--text-dim);">加载场景列表...</div>
+        </div>
+        <p style="color:var(--text-dim);font-size:0.8rem;margin-top:0.5rem;">选择推演副本（可选）</p>
+        <select id="copeVersionSelect" style="width:100%;padding:0.4rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text);margin-bottom:0.5rem;">
+            <option value="">— 不选择，自动创建新副本 —</option>
+        </select>
+        <div class="modal-actions">
+            <button class="btn-ghost" onclick="closeSceneModal()">取消</button>
+            <button class="btn" onclick="confirmNewConversation()" style="background:rgba(0,212,255,0.2);">确认</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/tool/reasonerCards.js?v={{ app_version }}"></script>
+<script src="/static/pages-js/chat_message_renderer.js?v={{ app_version }}-markdown-v1"></script>
+<script src="/static/pages-js/chat.js?v={{ app_version }}-markdown-v1"></script>
+{% endblock %}

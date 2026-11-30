@@ -1,0 +1,109 @@
+/**
+ * AlpineGrid / AlpineForm — 通用列表&表单主题
+ * ===========================================
+ * 纯 CSS 变量驱动，不写任何硬编码颜色。
+ * 变量定义: main.css (黑夜) + main-light.css (白天)，自动跟随主题切换。
+ * 依赖: Alpine.js (alpinejs.min.js)
+ * 用法: <link rel="stylesheet" href="/static/components/alpine/alpineGrid.css?v={{ app_version }}">
+ */
+
+/* ═══════════════════════════════════════════════════════════════
+   AlpineGrid — 列表
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 容器 ── */
+.ag-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg-card); margin: 0 auto; width: 93%; }
+.ag-wrap [x-cloak] { display: none !important; }
+
+/* ── 工具栏 ── */
+.ag-toolbar { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.8rem; background: var(--bg-input); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.ag-toolbar .ag-search { flex: 1; min-width: 160px; max-width: 300px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); padding: 0.35rem 0.55rem; border-radius: 4px; font-size: 0.78rem; outline: none; font-family: inherit; }
+.ag-toolbar .ag-search:focus { border-color: var(--accent); }
+.ag-toolbar .ag-search::placeholder { color: var(--text-dim); }
+.ag-toolbar .ag-btn { font-size: 0.75rem; padding: 0.3rem 0.65rem; border-radius: 4px; cursor: pointer; background: transparent; border: 1px solid var(--border); color: var(--text-dim); font-family: inherit; transition: all 0.15s; white-space: nowrap; }
+.ag-toolbar .ag-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.06); }
+.ag-toolbar .ag-btn.accent { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.08); }
+.ag-toolbar .ag-counter { font-size: 0.72rem; color: var(--text-dim); margin-left: auto; white-space: nowrap; }
+
+/* ── 表格 ── */
+.ag-table { width: 100%; border-collapse: collapse; table-layout: auto; }
+.ag-table thead { position: sticky; top: 0; z-index: 2; }
+
+/* 表头 */
+.ag-th { background: var(--bg-input); color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; font-weight: 600; white-space: nowrap; user-select: none; }
+.ag-th.sortable { cursor: pointer; }
+.ag-th.sortable:hover { color: var(--text); }
+.ag-th .ag-sort-arrow { font-size: 0.6rem; margin-left: 2px; opacity: 0.4; }
+.ag-th .ag-sort-arrow.active { opacity: 1; color: var(--accent); }
+
+/* 表体 */
+.ag-td { color: var(--text); padding: 0.4rem 0.65rem; border-bottom: 1px solid var(--border); font-size: 0.78rem; vertical-align: middle; }
+.ag-tr:hover .ag-td { background: var(--bg-mid); }
+.ag-tr:last-child .ag-td { border-bottom: none; }
+
+/* 行内操作按钮 */
+.ag-td .ag-row-btn { font-size: 0.68rem; padding: 0.12rem 0.4rem; border-radius: 3px; cursor: pointer; background: transparent; border: 1px solid var(--border); color: var(--text-dim); font-family: inherit; transition: all 0.12s; }
+.ag-td .ag-row-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ag-td .ag-row-btn.danger { border-color: transparent; color: #ef4444; }
+.ag-td .ag-row-btn.danger:hover { border-color: #ef4444; background: rgba(239,68,68,0.08); }
+
+/* ── 空状态 ── */
+.ag-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-dim); font-size: 0.85rem; }
+.ag-empty .ag-empty-ico { font-size: 2.5rem; margin-bottom: 0.5rem; opacity: 0.3; }
+
+/* ── 分页 ── */
+.ag-footer { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.8rem; background: var(--bg-input); border-top: 1px solid var(--border); font-size: 0.72rem; color: var(--text-dim); flex-wrap: wrap; }
+.ag-footer .ag-page-btn { padding: 0.2rem 0.5rem; border-radius: 3px; cursor: pointer; background: transparent; border: 1px solid var(--border); color: var(--text-dim); font-family: inherit; font-size: 0.7rem; transition: all 0.12s; }
+.ag-footer .ag-page-btn:hover { border-color: var(--accent); color: var(--accent); }
+.ag-footer .ag-page-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+.ag-footer .ag-page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.ag-footer .ag-page-info { margin: 0 0.3rem; }
+
+/* ═══════════════════════════════════════════════════════════════
+   AlpineForm — 表单 & 弹窗
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 遮罩 ── */
+.af-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.af-overlay[x-cloak] { display: none !important; }
+
+/* ── 弹窗 ── */
+.af-modal { background: var(--bg-modal); border: 1px solid var(--border); border-radius: 10px; width: 520px; max-width: 94vw; max-height: 85vh; overflow-y: auto; }
+.af-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.2rem 0.6rem; }
+.af-modal-title { font-size: 1rem; font-weight: 600; color: var(--accent); }
+.af-modal-close { background: none; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer; padding: 0; line-height: 1; }
+.af-modal-close:hover { color: var(--text); }
+
+/* ── 表单体 ── */
+.af-body { padding: 0.4rem 1.2rem 0.8rem; }
+.af-field { margin-bottom: 0.75rem; }
+.af-label { display: block; font-size: 0.72rem; color: var(--text-dim); margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.af-label .af-required { color: #ef4444; margin-left: 2px; }
+.af-input, .af-select, .af-textarea {
+    width: 100%; padding: 0.45rem 0.6rem;
+    background: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text); border-radius: 4px; font-size: 0.82rem;
+    outline: none; font-family: inherit; box-sizing: border-box;
+    transition: border-color 0.15s;
+}
+.af-input:focus, .af-select:focus, .af-textarea:focus { border-color: var(--accent); }
+.af-input.error, .af-select.error, .af-textarea.error { border-color: #ef4444; }
+.af-textarea { resize: vertical; min-height: 60px; }
+.af-error-msg { font-size: 0.65rem; color: #ef4444; margin-top: 0.15rem; display: none; }
+.af-error-msg.show { display: block; }
+
+/* ── 底部按钮栏 ── */
+.af-footer { display: flex; gap: 0.5rem; justify-content: flex-end; padding: 0.6rem 1.2rem 1rem; }
+.af-btn { font-size: 0.8rem; padding: 0.45rem 1rem; border-radius: 5px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-dim); font-family: inherit; transition: all 0.15s; }
+.af-btn:hover { border-color: var(--accent); color: var(--accent); }
+.af-btn.primary { background: var(--border); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.af-btn.primary:hover { background: rgba(0,212,255,0.15); }
+
+/* ── 响应式 ── */
+@media (max-width: 640px) {
+    .ag-toolbar { flex-direction: column; align-items: stretch; }
+    .ag-toolbar .ag-search { max-width: none; }
+    .ag-table { font-size: 0.7rem; }
+    .ag-th, .ag-td { padding: 0.3rem 0.4rem; }
+    .af-modal { width: 98vw; border-radius: 6px; }
+}

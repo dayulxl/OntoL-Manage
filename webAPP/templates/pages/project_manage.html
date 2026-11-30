@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}项目管理 — LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<style>
+.pm-wrap { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; min-height: calc(100vh - 60px); }
+.pm-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.8rem; }
+.pm-top h2 { font-size: 1.3rem; color: var(--accent); margin: 0; }
+.pm-bar { display: flex; gap: 0.5rem; align-items: center; }
+.pm-bar input { padding: 0.45rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-card); color: var(--text); font-size: 0.85rem; min-width: 220px; }
+.pm-bar input:focus { border-color: var(--accent); outline: none; }
+
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.pm-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem; transition: all 0.2s; display: flex; flex-direction: column; gap: 0.6rem; }
+.pm-card:hover { border-color: rgba(0,212,255,0.3); box-shadow: 0 0 16px rgba(0,0,0,0.15); }
+.pm-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+.pm-card-name { font-size: 1rem; font-weight: 600; color: var(--text); word-break: break-all; }
+.pm-card-code { font-size: 0.75rem; color: var(--accent); font-family: monospace; }
+.pm-card-desc { font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; flex: 1; }
+.pm-card-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-dim); border-top: 1px solid rgba(0,212,255,0.06); padding-top: 0.5rem; }
+.pm-card-btns { display: flex; gap: 0.4rem; }
+.pm-card-btns button { padding: 0.2rem 0.55rem; font-size: 0.72rem; border-radius: 4px; cursor: pointer; border: 1px solid rgba(0,212,255,0.2); background: transparent; color: var(--text-dim); transition: all 0.15s; }
+.pm-card-btns button:hover { border-color: var(--accent); color: var(--accent); }
+.pm-card-btns .del:hover { border-color: #ef4444; color: #ef4444; }
+
+.pm-tag { font-size: 0.7rem; padding: 0.15rem 0.5rem; border-radius: 20px; font-weight: 500; }
+.pm-tag.s0 { color: #22c55e; border: 1px solid rgba(34,197,94,0.3); background: rgba(34,197,94,0.05); }
+.pm-tag.s1 { color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); background: rgba(245,158,11,0.05); }
+.pm-tag.s2 { color: #6b7280; border: 1px solid rgba(107,114,128,0.3); background: rgba(107,114,128,0.05); }
+
+.pm-empty { text-align: center; padding: 3rem; color: var(--text-dim); }
+
+.mdl { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: center; }
+.mdl.on { display: flex; }
+.mdl-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; min-width: 420px; max-width: 520px; width: 90%; }
+.mdl-box h3 { font-size: 1rem; color: var(--accent); margin: 0 0 1rem 0; }
+.mdl-box label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.3rem; margin-top: 1rem; }
+.mdl-box label:first-of-type { margin-top: 0; }
+.mdl-box input, .mdl-box textarea, .mdl-box select { width: 100%; padding: 0.5rem 0.7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-input); color: var(--text); font-size: 0.85rem; box-sizing: border-box; }
+.mdl-box input:focus, .mdl-box textarea:focus, .mdl-box select:focus { border-color: var(--accent); outline: none; }
+.mdl-box textarea { min-height: 80px; resize: vertical; }
+.mdl-acts { display: flex; gap: 0.6rem; justify-content: flex-end; margin-top: 1.2rem; }
+
+.btn { padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); transition: all 0.15s; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-pri { background: rgba(0,212,255,0.1); border-color: rgba(0,212,255,0.3); color: var(--accent); }
+.btn-pri:hover { background: rgba(0,212,255,0.2); }
+
+@media (max-width: 640px) { .pm-grid { grid-template-columns: 1fr; } .mdl-box { min-width: auto; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pm-wrap">
+    <div class="pm-top">
+        <h2>项目管理</h2>
+        <div class="pm-bar">
+            <input type="search" id="pmKw" placeholder="搜索..." oninput="doList()">
+            <button class="btn btn-pri" onclick="doAdd()">+ 新增项目</button>
+        </div>
+    </div>
+    <div id="pmGrid"></div>
+</div>
+
+<!-- 弹窗 -->
+<div class="mdl" id="pmMdl">
+    <div class="mdl-box">
+        <h3 id="pmMdlTitle">新增项目</h3>
+        <label>项目名称 <span style="color:#ef4444">*</span></label>
+        <input type="text" id="pmName" placeholder="输入项目名称" maxlength="200">
+        <label>项目编码（唯一，留空自动生成）</label>
+        <input type="text" id="pmCode" placeholder="如 PROJ-xxx" maxlength="200">
+        <label>项目描述</label>
+        <textarea id="pmDesc" placeholder="输入项目描述..."></textarea>
+        <label>业务数据信息表路径</label>
+        <select id="pmBizDataPath"><option value="">请选择数据源...</option></select>
+        <label>本体信息表（图）路径</label>
+        <select id="pmGraphDataPath"><option value="">请选择数据源...</option></select>
+        <label id="pmStatusLbl" style="display:none;">状态</label>
+        <select id="pmStatus" style="display:none;">
+            <option value="0">开启</option>
+            <option value="1">关闭</option>
+            <option value="2">归档</option>
+        </select>
+        <div class="mdl-acts">
+            <button class="btn" onclick="closeMdl()">取消</button>
+            <button class="btn btn-pri" onclick="doSave()">保存</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+var API = '/api/v1/projects';
+var editId = '';
+var allDs = []; // 全量数据源缓存
+
+// 加载数据源下拉选项
+async function loadDsOptions() {
+    if (allDs.length > 0) return; // 已缓存，不重复加载
+    try {
+        var r = await fetch('/api/v1/datamanage/datasources');
+        var d = await r.json();
+        allDs = d || [];
+    } catch (e) { allDs = []; }
+}
+
+// 将数据源列表渲染到三个下拉框（含请选择默认项）
+function populateDsSelects() {
+    var selects = ['pmBizDataPath', 'pmGraphDataPath'];
+    // 构建选项 HTML
+    var optHtml = '<option value="">请选择数据源...</option>';
+    for (var i = 0; i < allDs.length; i++) {
+        var ds = allDs[i];
+        optHtml += '<option value="' + esc(ds.id) + '">' + esc(ds.name) + (ds.url_path ? ' (' + esc(ds.url_path) + ')' : '') + '</option>';
+    }
+    // 三个下拉框写入相同选项
+    for (var j = 0; j < selects.length; j++) {
+        var sel = document.getElementById(selects[j]);
+        if (sel) { sel.innerHTML = optHtml; }
+    }
+}
+
+// 列表
+async function doList() {
+    var kw = document.getElementById('pmKw').value.trim();
+    var url = API + (kw ? '?keyword=' + encodeURIComponent(kw) : '');
+    var r = await fetch(url);
+    var d = await r.json();
+    var list = d.data || [];
+    var el = document.getElementById('pmGrid');
+    if (!list.length) { el.innerHTML = '<div class="pm-empty">暂无项目</div>'; return; }
+    var tags = {'0':['开启','s0'],'1':['关闭','s1'],'2':['归档','s2']};
+    var h = '';
+    for (var i = 0; i < list.length; i++) {
+        var p = list[i], t = tags[p.status] || ['?',''];
+        h += '<div class="pm-card">'
+            + '<div class="pm-card-head"><div><div class="pm-card-name">' + esc(p.name) + '</div>'
+            + '<div class="pm-card-code">' + esc(p.code||'—') + '</div></div>'
+            + '<span class="pm-tag ' + t[1] + '">' + t[0] + '</span></div>'
+            + '<div class="pm-card-desc">' + esc(p.project_desc||'暂无描述') + '</div>'
+            + '<div class="pm-card-foot"><span>' + (p.create_time||'') + '</span>'
+            + '<div class="pm-card-btns">'
+            + '<button onclick="doEdit(\'' + p.id + '\')">编辑</button>'
+            + '<button class="del" onclick="doDel(\'' + p.id + '\',\'' + escq(p.name) + '\')">删除</button>'
+            + '</div></div></div>';
+    }
+    el.innerHTML = h;
+}
+
+// 新增
+async function doAdd() {
+    editId = '';
+    await loadDsOptions();
+    populateDsSelects();
+    document.getElementById('pmMdlTitle').textContent = '新增项目';
+    document.getElementById('pmName').value = '';
+    document.getElementById('pmCode').value = '';
+    document.getElementById('pmDesc').value = '';
+    document.getElementById('pmBizDataPath').value = '';
+    document.getElementById('pmGraphDataPath').value = '';
+    document.getElementById('pmStatus').style.display = 'none';
+    document.getElementById('pmStatusLbl').style.display = 'none';
+    document.getElementById('pmMdl').classList.add('on');
+    document.getElementById('pmName').focus();
+}
+
+// 编辑
+async function doEdit(id) {
+    editId = id;
+    var r = await fetch(API + '/' + id);
+    var d = await r.json();
+    var p = d.data;
+    await loadDsOptions();
+    populateDsSelects();
+    document.getElementById('pmMdlTitle').textContent = '编辑项目';
+    document.getElementById('pmName').value = p.name || '';
+    document.getElementById('pmCode').value = p.code || '';
+    document.getElementById('pmDesc').value = p.project_desc || '';
+    document.getElementById('pmBizDataPath').value = p.biz_data_path || '';
+    document.getElementById('pmGraphDataPath').value = p.graph_data_path || '';
+    document.getElementById('pmStatus').value = p.status || '0';
+    document.getElementById('pmStatus').style.display = '';
+    document.getElementById('pmStatusLbl').style.display = '';
+    document.getElementById('pmMdl').classList.add('on');
+}
+
+function closeMdl() {
+    document.getElementById('pmMdl').classList.remove('on');
+}
+
+// 保存
+async function doSave() {
+    var name = document.getElementById('pmName').value.trim();
+    if (!name) { alert('请输入项目名称'); return; }
+    var body = {
+        name: name,
+        code: document.getElementById('pmCode').value.trim(),
+        project_desc: document.getElementById('pmDesc').value.trim(),
+        biz_data_path: document.getElementById('pmBizDataPath').value.trim(),
+        graph_data_path: document.getElementById('pmGraphDataPath').value.trim()
+    };
+    if (editId) { body.status = document.getElementById('pmStatus').value; }
+    var url = editId ? API + '/' + editId : API;
+    var method = editId ? 'PUT' : 'POST';
+    var r = await fetch(url, { method: method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!r.ok) { var e = await r.json(); alert('保存失败: ' + (e.detail || '未知错误')); return; }
+    closeMdl();
+    doList();
+}
+
+// 删除
+async function doDel(id, name) {
+    if (!confirm('确定删除项目「' + name + '」？此操作不可恢复！')) return;
+    var r = await fetch(API + '/' + id, { method: 'DELETE' });
+    if (!r.ok) { var e = await r.json(); alert('删除失败: ' + (e.detail || '未知错误')); return; }
+    doList();
+}
+
+function esc(s) { s = '' + (s||''); return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escq(s) { s = '' + (s||''); return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeMdl(); });
+document.getElementById('pmMdl').addEventListener('click', function(e) { if (e.target === this) closeMdl(); });
+
+doList();
+</script>
+{% endblock %}

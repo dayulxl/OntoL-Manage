@@ -1,0 +1,9 @@
+ARG BASE_IMAGE=ontol:latest
+FROM ${BASE_IMAGE}
+
+USER root
+COPY .docker-package-data/db/ /app/infrastructure/db/
+COPY .docker-package-data/chroma/ /app/infrastructure/chromadb/data/
+COPY .docker-package-data/uploads/ /app/infrastructure/storage/uploads/
+RUN chown -R langgraph:langgraph /app/infrastructure/db /app/infrastructure/chromadb/data /app/infrastructure/storage/uploads
+USER langgraph

@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% block title %}编码设置 — OntoL{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/components/alpine/alpineGrid.css?v={{ app_version }}">
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.cc-layout { display: flex; flex-direction: column; height: calc(100vh - 60px); background: var(--bg-deep); }
+
+/* ── 顶部预览区 ── */
+.cc-preview-bar {
+    display: flex; align-items: center; gap: 1rem; padding: 0.8rem 1.2rem;
+    background: var(--bg-card); border-bottom: 1px solid var(--border);
+}
+.cc-preview-bar .preview-label { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; }
+.cc-preview-bar select { width: 200px; }
+.cc-preview-bar .preview-result {
+    font-family: monospace; font-size: 1rem; color: var(--accent);
+    padding: 0.3rem 0.8rem; background: var(--bg-input); border-radius: 4px;
+    border: 1px solid var(--border); min-width: 180px; text-align: center;
+}
+.cc-preview-bar .preview-hint { font-size: 0.7rem; color: var(--text-dim); }
+
+/* ── 内容区 ── */
+.cc-content { flex: 1; overflow-y: auto; padding: 1rem 1.2rem; }
+.cc-content::-webkit-scrollbar { width: 4px; }
+.cc-content::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.1); border-radius: 2px; }
+
+/* ── AlpineGrid 操作按钮微调 ── */
+#codeConfigGrid .btn { padding: 0.15rem 0.5rem !important; font-size: 0.65rem !important; border-radius: 3px; background: transparent !important; border: 1px solid var(--border) !important; color: var(--text-dim) !important; box-shadow: none !important; min-height: auto !important; }
+#codeConfigGrid .btn:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: rgba(0,212,255,0.08) !important; box-shadow: none !important; }
+#codeConfigGrid .btn[builtin=delete] { border-color: #ef4444 !important; color: #ef4444 !important; }
+#codeConfigGrid .btn[builtin=delete]:hover { background: rgba(239,68,68,0.1) !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cc-layout">
+    <!-- 顶部预览区 -->
+    <div class="cc-preview-bar" id="previewBar">
+        <span class="preview-label">📋 预览规则：</span>
+        <select id="previewRule" onchange="updatePreview()">
+            <option value="">— 选择编码规则 —</option>
+        </select>
+        <span class="preview-label">→</span>
+        <span class="preview-result" id="previewResult">—</span>
+        <span class="preview-hint" id="previewHint"></span>
+    </div>
+
+    <!-- AlpineGrid 列表 -->
+    <div class="cc-content" id="codeConfigGrid"></div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/components/alpine/alpinejs.min.js"></script>
+<script src="/static/components/alpine/alpineGrid.js"></script>
+<script src="/static/components/alpine/alpineForm.js"></script>
+<script>
+// ── HTML 转义（formatter 内用）──
+function escHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+// ── 编码类型映射 ──
+var CODE_TYPE_LABELS = { '00': '数字', '01': '时间', '02': '序号' };
+
+// ── 加载规则下拉框 ──
+function loadPreviewRules() {
+    fetch('/api/v1/alpine/code-configs?page=0&page_size=500')
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            var rows = (d && d.data && d.data.rows) || [];
+            var sel = document.getElementById('previewRule');
+            // 保留第一个 option
+            sel.innerHTML = '<option value="">— 选择编码规则 —</option>';
+            for (var i = 0; i < rows.length; i++) {
+                var opt = document.createElement('option');
+                opt.value = JSON.stringify(rows[i]);
+                opt.textContent = rows[i].name + ' (' + (rows[i].code || '—') + ')';
+                sel.appendChild(opt);
+            }
+        }).catch(function(e) { console.error('加载编码规则失败:', e); });
+}
+
+// ── 生成预览编码 ──
+function generatePreview(rule) {
+    // rule: { prefix, suffix, code_type, date_format, seq_start, seq_step, num_digits }
+    var prefix = rule.prefix || '';
+    var suffix = rule.suffix || '';
+    var ct = rule.code_type || '00';
+    var nd = parseInt(rule.num_digits) || 4;
+    var core = '';
+
+    if (ct === '00') {
+        // 数字
+        var num = String(rule.seq_start || 1).padStart(nd, '0');
+        core = num;
+    } else if (ct === '01') {
+        // 时间: 用当前日期格式化
+        var fmt = rule.date_format || '%Y%m%d';
+        var now = new Date();
+        var y = now.getFullYear();
+        var m = String(now.getMonth() + 1).padStart(2, '0');
+        var d = String(now.getDate()).padStart(2, '0');
+        var h = String(now.getHours()).padStart(2, '0');
+        var mi = String(now.getMinutes()).padStart(2, '0');
+        var s = String(now.getSeconds()).padStart(2, '0');
+        core = fmt
+            .replace('%Y', y).replace('%y', String(y).slice(-2))
+            .replace('%m', m).replace('%d', d)
+            .replace('%H', h).replace('%M', mi).replace('%S', s)
+            .replace('%f', String(now.getMilliseconds()).padStart(3, '0'));
+    } else if (ct === '02') {
+        // 序号
+        var seq = String(rule.seq_start || 1).padStart(nd, '0');
+        core = seq;
+    }
+    return (prefix + core + suffix) || '—';
+}
+
+function updatePreview() {
+    var val = document.getElementById('previewRule').value;
+    var resultEl = document.getElementById('previewResult');
+    var hintEl = document.getElementById('previewHint');
+    if (!val) { resultEl.textContent = '—'; hintEl.textContent = ''; return; }
+    var rule = JSON.parse(val);
+    var preview = generatePreview(rule);
+    resultEl.textContent = preview;
+
+    var ct = rule.code_type || '00';
+    var hints = [];
+    if (rule.prefix) hints.push('前缀: ' + rule.prefix);
+    if (rule.suffix) hints.push('后缀: ' + rule.suffix);
+    hints.push('类型: ' + (CODE_TYPE_LABELS[ct] || ct));
+    if (ct === '00' || ct === '02') {
+        hints.push('起始: ' + (rule.seq_start || 1));
+        hints.push('增量: ' + (rule.seq_step || 1));
+        hints.push('占位: ' + (rule.num_digits || 4));
+    }
+    if (ct === '01') {
+        hints.push('格式: ' + (rule.date_format || '%Y%m%d'));
+    }
+    hintEl.textContent = hints.join(' | ');
+}
+
+// ── 初始化 AlpineGrid ──
+$(function() {
+    var grid = AlpineGrid.mount('#codeConfigGrid', {
+        table: 'code-configs',
+        search: { keys: ['name', 'code'], placeholder: '搜索规则名称或编码...' },
+        actions: [
+            { label: '绑定', class: '', onClick: function(row) { openBindDialog(row); } },
+            { label: '✏', class: '', builtin: 'edit' },
+            { label: '🗑', class: 'danger', builtin: 'delete' },
+        ],
+        columns: [
+            { key: 'name', label: '规则名称', sortable: true },
+            { key: 'code', label: '规则编码', sortable: true },
+            { key: 'prefix', label: '前缀常量', sortable: false },
+            { key: 'suffix', label: '后缀常量', sortable: false },
+            { key: 'code_type', label: '编码类型',
+                formatter: function(v) { return CODE_TYPE_LABELS[v] || v || '—'; },
+                sortable: false
+            },
+            { key: 'num_digits', label: '数字总占位', sortable: false },
+            { key: 'description', label: '说明', sortable: false,
+                formatter: function(v) { return v ? ('<span title="' + escHtml(v||'') + '">' + escHtml((v||'').substring(0,20)) + '</span>') : '—'; }
+            },
+        ],
+        formFields: [
+            { key: 'name', label: '规则名称', type: 'text', required: true },
+            { key: 'code', label: '规则编码', type: 'text', required: true },
+            { key: 'prefix', label: '前缀常量', type: 'text',
+                hint: '编码的固定前缀，留空则不使用' },
+            { key: 'suffix', label: '后缀常量', type: 'text',
+                hint: '编码的固定后缀，留空则不使用' },
+            { key: 'code_type', label: '编码类型', type: 'select',
+                options: [
+                    { v: '00', l: '数字 (如 PREFIX-0001)' },
+                    { v: '01', l: '时间 (如 PREFIX-20260730)' },
+                    { v: '02', l: '序号 (如 PREFIX-001)' },
+                ],
+                required: true
+            },
+            { key: 'date_format', label: '时间格式', type: 'select',
+                options: [
+                    { v: '%Y%m%d', l: '年月日 (如 20260730)' },
+                    { v: '%Y-%m-%d', l: '年-月-日 (如 2026-07-30)' },
+                    { v: '%Y%m%d%H%M%S', l: '年月日时分秒 (如 20260730214530)' },
+                ],
+                hint: '仅 code_type=时间 时生效' },
+            { key: 'seq_start', label: '起始值', type: 'number',
+                hint: '数字/序号的起始值，默认 1' },
+            { key: 'seq_step', label: '增量', type: 'number',
+                hint: '每次生成后递增的值，默认 1' },
+            { key: 'num_digits', label: '数字总占位', type: 'number',
+                hint: '补零后的总位数，默认 4（如 0001）' },
+            { key: 'description', label: '说明', type: 'textarea' },
+        ],
+        hooks: {
+            onAfterSave: function() { loadPreviewRules(); },
+            onAfterDelete: function() { loadPreviewRules(); },
+        }
+    });
+
+    // 初始加载下拉
+    loadPreviewRules();
+
+    // ── 绑定弹窗 ──
+    function openBindDialog(row) {
+        // 移除旧弹窗
+        $('#bindOverlay').remove();
+        var html = '<div class="af-overlay" id="bindOverlay"><div class="af-modal">';
+        html += '<div class="af-modal-header"><span class="af-modal-title">绑定 — ' + escHtml(row.name || row.code) + ' <small style="color:var(--text-dim);font-size:0.72rem;">(' + escHtml(row.code) + ')</small></span><button class="af-modal-close" id="bindClose">✕</button></div>';
+        html += '<div class="af-body">';
+        html += '<h4 style="margin:0 0 0.5rem;color:var(--text-dim);font-size:0.72rem;">已绑定的领域模板</h4>';
+        html += '<div id="bindList" style="max-height:200px;overflow-y:auto;margin-bottom:0.8rem;"></div>';
+        html += '<h4 style="margin:0 0 0.5rem;color:var(--text-dim);font-size:0.72rem;">新增绑定</h4>';
+        html += '<select id="bindDomainSelect" class="af-select"><option value="">-- 选择领域模板 --</option></select>';
+        html += '</div>';
+        html += '<div class="af-footer"><button class="af-btn primary" id="bindAddBtn">＋ 绑定</button><button class="af-btn" id="bindCancel">关闭</button></div>';
+        html += '</div></div>';
+        $('body').append(html);
+
+        // 事件 — 只能通过 ✕ / 关闭按钮 关闭
+        $('#bindClose, #bindCancel').on('click', function() { $('#bindOverlay').remove(); });
+
+        // 加载已绑定列表
+        function refreshBindList() {
+            $.getJSON('/api/v1/alpine/code-config-relations?page=0&page_size=500', function(d) {
+                var all = (d && d.data && d.data.rows) || [];
+                var bound = all.filter(function(r) { return r.code_config_id === row.id; });
+                var $list = $('#bindList');
+                if (!bound.length) { $list.html('<div style="color:var(--text-dim);font-size:0.72rem;">暂无绑定</div>'); return; }
+                var listHtml = '';
+                $.each(bound, function(i, r) {
+                    listHtml += '<div style="display:flex;align-items:center;justify-content:space-between;padding:0.3rem 0.5rem;background:var(--bg-input);border-radius:4px;margin-bottom:0.3rem;">';
+                    listHtml += '<span style="font-size:0.78rem;">' + escHtml(r.name || r.model_id) + '</span>';
+                    listHtml += '<button class="ag-row-btn danger" data-rid="' + r.id + '" style="font-size:0.65rem;">解除</button>';
+                    listHtml += '</div>';
+                });
+                $list.html(listHtml);
+                $list.find('[data-rid]').on('click', function() {
+                    var rid = $(this).attr('data-rid');
+                    if (!confirm('确认解除绑定？')) return;
+                    $.ajax({ url: '/api/v1/alpine/code-config-relations', method: 'POST', contentType: 'application/json',
+                        data: JSON.stringify({ id: rid, _mode: 'delete' })
+                    }).done(function() { refreshBindList(); }).fail(function() { alert('删除失败'); });
+                });
+            });
+        }
+        refreshBindList();
+
+        // 加载领域模板下拉
+        $.getJSON('/api/v1/alpine/domain-models?page=0&page_size=500', function(d) {
+            var list = (d && d.data && d.data.rows) || [];
+            var $sel = $('#bindDomainSelect');
+            $.each(list, function(i, m) {
+                $sel.append('<option value="' + m.id + '">' + escHtml(m.name || m.code || m.id) + '</option>');
+            });
+        });
+
+        // 新增绑定
+        $('#bindAddBtn').on('click', function() {
+            var modelId = $('#bindDomainSelect').val();
+            if (!modelId) { alert('请选择领域模板'); return; }
+            var modelName = $('#bindDomainSelect option:selected').text();
+            $.ajax({ url: '/api/v1/alpine/code-config-relations', method: 'POST', contentType: 'application/json',
+                data: JSON.stringify({ code_config_id: row.id, model_id: modelId, name: modelName, code_config_relation_type: '00', _mode: 'create' })
+            }).done(function() { refreshBindList(); }).fail(function(xhr) {
+                try { var e = $.parseJSON(xhr.responseText); alert(e.detail || '绑定失败'); } catch(ex) { alert('绑定失败'); }
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

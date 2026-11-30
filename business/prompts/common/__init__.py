@@ -1,0 +1,25 @@
+"""通用提示词片段 — 跨域共享，不绑定具体业务场景。"""
+from business.prompts.common.cascade import ONTOLOGY_CASCADE_SPEC, ONTOLOGY_CASCADE_BRIEF, ONTOLOGY_EDGE_VALIDATION
+from business.prompts.common.prefixes import ONTOLOGY_PREFIXES, ONTOLOGY_PREFIXES_SHORT
+from business.prompts.common.nodes import NODE_KEY_PROPS
+from business.prompts.common.generation_onto import (
+    ONTOLOGY_GENERATION_SPEC, ONTOLOGY_RELATION_SPEC,
+    ONTOLOGY_INTEGRATION_SPEC, ONTOLOGY_GENERATION_FULL,
+    ONTOLOGY_MODIFY_SPEC,
+)
+from business.prompts.common.dsl import ONTOLOGY_DSL_SPEC
+from business.prompts.common.db import MEMGRAPH_OPS_SPEC, MEMGRAPH_OPS_BRIEF
+
+__all__ = [
+    "ONTOLOGY_CASCADE_SPEC", "ONTOLOGY_CASCADE_BRIEF",
+    "ONTOLOGY_EDGE_VALIDATION",
+    "ONTOLOGY_PREFIXES", "ONTOLOGY_PREFIXES_SHORT",
+    "NODE_KEY_PROPS",
+    "ONTOLOGY_GENERATION_SPEC",
+    "ONTOLOGY_RELATION_SPEC",
+    "ONTOLOGY_INTEGRATION_SPEC",
+    "ONTOLOGY_GENERATION_FULL",
+    "ONTOLOGY_DSL_SPEC",
+    "ONTOLOGY_MODIFY_SPEC",
+    "MEMGRAPH_OPS_SPEC", "MEMGRAPH_OPS_BRIEF",
+]

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}场景分类 - LangGraph Cluster{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+.scene-type-page { height: calc(100vh - 60px); display: grid; grid-template-columns: 280px minmax(0, 1fr); background: var(--bg-deep); }
+.scene-type-sidebar { min-width: 0; display: flex; flex-direction: column; background: var(--bg-toolbar); border-right: 1px solid var(--border); }
+.scene-type-sidebar-head { padding: 1rem; border-bottom: 1px solid var(--border); }
+.scene-type-sidebar-head h1 { margin: 0; font-size: 0.95rem; color: var(--text); }
+.scene-type-sidebar-head p { margin: 0.35rem 0 0; font-size: 0.7rem; color: var(--text-dim); line-height: 1.5; }
+.scene-type-toolbar { display: flex; gap: 0.5rem; margin-top: 0.85rem; }
+.scene-type-tree { flex: 1; overflow: auto; padding: 0.5rem 0; }
+.scene-type-tree-item { display: flex; align-items: center; gap: 0.45rem; min-height: 34px; padding: 0.25rem 0.75rem; border-left: 3px solid transparent; color: var(--text); font-size: 0.78rem; cursor: pointer; }
+.scene-type-tree-item:hover { background: rgba(0,212,255,.06); }
+.scene-type-tree-item.active { background: rgba(0,212,255,.1); border-left-color: var(--accent); }
+.scene-type-tree-item:focus-visible { outline: 1px solid var(--accent); outline-offset: -2px; }
+.scene-type-tree-item .tree-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-type-tree-item .tree-count { color: var(--text-dim); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+.scene-type-tree-item .tree-actions { display: none; gap: 0.2rem; }
+.scene-type-tree-item:hover .tree-actions { display: flex; }
+.scene-type-main { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.scene-type-main-head { display: flex; align-items: center; gap: 0.8rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); background: var(--bg-toolbar); }
+.scene-type-main-head h2 { margin: 0; font-size: 1rem; color: var(--text); }
+.scene-type-main-head p { margin: 0.25rem 0 0; font-size: 0.72rem; color: var(--text-dim); }
+.scene-type-meta { margin-left: auto; color: var(--text-dim); font-size: 0.72rem; white-space: nowrap; }
+.scene-type-content { flex: 1; display: flex; flex-direction: column; gap: 0.8rem; padding: 1rem 1.5rem; overflow: hidden; }
+.scene-type-filter { display: flex; gap: 0.6rem; flex-shrink: 0; }
+.scene-type-filter input { width: min(420px, 100%); background: var(--bg-input); border: 1px solid var(--border); border-radius: 5px; color: var(--text); padding: 0.45rem 0.7rem; font-size: .8rem; outline: none; }
+.scene-type-filter input:focus { border-color: var(--accent); }
+.scene-type-tablewrap { flex: 1; overflow: auto; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-card); }
+.scene-type-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.scene-type-table th { position: sticky; top: 0; z-index: 1; padding: .6rem .8rem; background: var(--bg-toolbar); color: var(--text-dim); text-align: left; font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.scene-type-table td { padding: .65rem .8rem; color: var(--text); border-bottom: 1px solid rgba(148,163,184,.12); vertical-align: middle; }
+.scene-type-table tbody tr:hover { background: rgba(0,212,255,.04); }
+.scene-type-name { font-weight: 600; }
+.scene-type-category { color: var(--text-dim); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-type-empty { color: var(--text-dim); text-align: center; padding: 2.5rem 1rem; }
+.st-btn { min-height: 32px; border: 1px solid var(--border); border-radius: 5px; padding: .34rem .65rem; color: var(--text); background: transparent; cursor: pointer; font-size: .73rem; }
+.st-btn:hover { border-color: var(--accent); }
+.st-btn-accent { color: #00151a; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.st-btn-danger { color: #ef4444; border-color: #ef4444; }
+.st-icon-btn { width: 32px; height: 32px; border: 0; background: transparent; color: var(--text-dim); cursor: pointer; padding: .1rem .2rem; font-size: .75rem; }
+.st-icon-btn:hover { color: var(--accent); }
+.st-icon-btn:disabled { cursor: not-allowed; opacity: .42; }
+.scene-type-pager { display: flex; align-items: center; justify-content: flex-end; gap: .45rem; min-height: 28px; color: var(--text-dim); font-size: .72rem; }
+.st-modal-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.62); z-index: 100; }
+.st-modal { width: 540px; max-width: calc(100vw - 2rem); max-height: calc(100vh - 3rem); overflow: auto; padding: 1.25rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg-modal); }
+.st-modal h3 { margin: 0 0 1rem; color: var(--accent); font-size: 1rem; }
+.st-modal label { display: block; margin: .7rem 0 .25rem; color: var(--text-dim); font-size: .75rem; }
+.st-modal input, .st-modal textarea, .st-modal select { box-sizing: border-box; width: 100%; padding: .5rem; color: var(--text); background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; font-size: .8rem; outline: none; }
+.st-modal input:focus, .st-modal textarea:focus, .st-modal select:focus { border-color: var(--accent); }
+.st-modal-actions { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1.15rem; }
+.st-assignment-list { max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+.st-assignment-item { display: flex; align-items: center; gap: .55rem; padding: .55rem .65rem; border-bottom: 1px solid rgba(148,163,184,.12); font-size: .78rem; }
+.st-assignment-item:last-child { border-bottom: 0; }
+@media (max-width: 1400px) { .scene-type-category { max-width: 280px; } }
+@media (max-width: 1000px) { .scene-type-page { grid-template-columns: 240px minmax(0, 1fr); } .scene-type-content { padding: 1rem; } .scene-type-main-head { padding: 1rem; } }
+@media (max-width: 760px) { .scene-type-page { grid-template-columns: minmax(0, 1fr); } .scene-type-sidebar { max-height: 245px; border-right: 0; border-bottom: 1px solid var(--border); } .scene-type-content { padding: .8rem; } .scene-type-main-head { padding: .8rem; } }
+@media (max-width: 640px) { .scene-type-main-head { align-items: flex-start; flex-wrap: wrap; } .scene-type-meta { margin-left: 0; } .scene-type-filter input { width: 100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="scene-type-page">
+    <aside class="scene-type-sidebar" aria-label="场景分类">
+        <div class="scene-type-sidebar-head">
+            <h1>场景分类</h1>
+            <p>分类仅用于组织与筛选场景，不改变场景配置向导。</p>
+            <div class="scene-type-toolbar">
+                <button class="st-btn st-btn-accent" type="button" data-perm="scene:edit" data-st-action="new-category">添加分类</button>
+            </div>
+        </div>
+        <div class="scene-type-tree" id="sceneTypeTree" role="tree" aria-label="场景分类树"><div class="scene-type-empty">加载中...</div></div>
+    </aside>
+    <main class="scene-type-main">
+        <header class="scene-type-main-head">
+            <div><h2 id="sceneTypeTitle">全部场景</h2><p id="sceneTypeSubtitle">按分类查看并分配场景</p></div>
+            <span class="scene-type-meta" id="sceneTypeMeta">-</span>
+            <button class="st-btn st-btn-accent" type="button" data-perm="scene:edit" data-st-action="new-scene">新建场景</button>
+        </header>
+        <div class="scene-type-content">
+            <div class="scene-type-filter"><input id="sceneTypeSearch" type="search" placeholder="搜索场景名称、编码或描述" aria-label="搜索场景" /></div>
+            <div class="scene-type-tablewrap">
+                <table class="scene-type-table"><thead><tr><th>场景名称</th><th>编码</th><th>所属分类</th><th>状态</th><th>操作</th></tr></thead>
+                    <tbody id="sceneTypeAssignmentBody"><tr><td colspan="5" class="scene-type-empty">加载中...</td></tr></tbody>
+                </table>
+            </div>
+            <div class="scene-type-pager" id="sceneTypePager" aria-label="场景列表分页"></div>
+        </div>
+    </main>
+</div>
+<div class="st-modal-overlay" id="sceneTypeModalOverlay" style="display:none;"><div class="st-modal" id="sceneTypeModal" role="dialog" aria-modal="true"></div></div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/pages-js/scene_type.js?v={{ app_version }}"></script>
+{% endblock %}

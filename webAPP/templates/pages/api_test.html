@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}API测试{% endblock %}
+
+{% block extra_head %}
+<style>
+.wrap{max-width:1100px;margin:1rem auto;padding:0 1rem}
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:1rem}
+.card h3{margin:0 0 .75rem;font-size:.92rem;color:var(--accent)}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}
+.row label{min-width:60px;font-size:.78rem;color:var(--text-dim)}
+.row input,.row textarea,.row select{padding:.45rem .55rem;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.8rem}
+.url-input{flex:1;min-width:300px}
+.body-area{flex:1;min-width:600px;min-height:100px;resize:vertical;font-family:monospace}
+.btn{padding:.5rem 1.2rem;background:var(--accent);color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:600}
+.result{background:var(--bg-input);padding:1rem;border-radius:8px;font-size:.78rem;font-family:monospace;overflow-x:auto;white-space:pre-wrap;word-break:break-all;min-height:200px;max-height:500px;overflow-y:auto;border:1px solid var(--border)}
+.result.err{border-color:rgba(239,68,68,.35);color:#f87171}
+.result.ok{border-color:rgba(16,185,129,.35)}
+.hi{cursor:pointer;padding:.3rem .5rem;border-radius:4px;font-size:.72rem;color:var(--text-dim);border:1px solid transparent;margin-bottom:.15rem}
+.hi:hover{border-color:var(--border);background:rgba(0,212,255,.04)}
+#mt{display:inline-block;min-width:50px;padding:.45rem .55rem;border-radius:6px;font-size:.8rem;font-weight:700;text-align:center}
+.mt-GET{background:rgba(34,197,94,.15);color:#22c55e}
+.mt-POST{background:rgba(59,130,246,.15);color:#3b82f6}
+.mt-PUT{background:rgba(245,158,11,.15);color:#f59e0b}
+.mt-DELETE{background:rgba(239,68,68,.15);color:#ef4444}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+<div class="card">
+<h3>API接口测试</h3>
+<div class="row">
+<label>预设</label>
+<select id="pre" style="min-width:320px"><option value="">-- 选择接口 --</option></select>
+</div>
+<div class="row">
+<span id="mt" class="mt-GET">GET</span>
+<input id="u" class="url-input" placeholder="选接口自动填URL，{id}自己替换">
+<button class="btn" id="go">发送</button>
+</div>
+<div class="row" id="br" style="display:none">
+<label>Body</label>
+<textarea id="b" class="body-area"></textarea>
+</div>
+<div id="st" style="font-size:.75rem;color:var(--text-dim);margin-bottom:.5rem"></div>
+<div id="rp" class="result">选接口点发送</div>
+</div>
+<div class="card">
+<h3>历史</h3>
+<div id="hy" style="max-height:240px;overflow-y:auto"></div>
+</div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+var _method='GET';
+var PRE=[
+ ['本体建模',
+  ['GET','节点列表','/api/v1/ontology/nodes?limit=20'],
+  ['GET','节点详情','/api/v1/ontology/nodes/{id}'],
+  ['GET','边列表','/api/v1/ontology/edges?limit=100'],
+  ['GET','图Schema','/api/v1/ontology/schema'],
+  ['GET','搜索节点','/api/v1/ontology/search?keyword='],
+  ['GET','全部邻居','/api/v1/ontology/neighborhood/{id}?depth=1'],
+  ['GET','下游邻居','/api/v1/ontology/neighborhood/{id}?depth=1&direction=downstream'],
+  ['POST','创建节点','/api/v1/ontology/nodes','{"label":"Entity","properties":{"name":"test","ont_type":"M_ENTITY"}}'],
+  ['DELETE','删除节点','/api/v1/ontology/nodes/{id}'],
+  ['POST','创建边','/api/v1/ontology/edges','{"source_id":1,"target_id":2,"rel_type":"R_CONTAINS"}'],
+  ['PUT','更新边属性','/api/v1/ontology/edges/{id}','{"properties":{"validationType":"Strong"}}'],
+  ['DELETE','删除边','/api/v1/ontology/edges/{id}'],
+ ],
+ ['本体模型',
+  ['GET','模型列表','/api/v1/ontology-models'],
+  ['GET','模型树','/api/v1/ontology-models/tree'],
+  ['GET','类型列表','/api/v1/ontology-models/types/flat'],
+  ['GET','继承字段','/api/v1/ontology-models/{id}/inherited-fields'],
+ ],
+ ['副本推演',
+  ['GET','副本列表','/api/v1/cope-versions'],
+  ['POST','创建副本','/api/v1/cope-versions','{"name":"test","cope_version_status":"00","confidence":0}'],
+  ['GET','副本图数据','/api/v1/cope-versions/{id}/graph'],
+  ['POST','推理执行','/api/v1/infer-on-nodes','{"node_ids":[0],"confidence":0,"copy_version":""}'],
+ ],
+ ['系统管理',
+  ['GET','用户列表','/api/v1/sys/users'],
+  ['GET','角色列表','/api/v1/sys/roles'],
+  ['GET','菜单列表','/api/v1/sys/menus'],
+  ['GET','操作日志','/api/v1/sys/oper-logs'],
+  ['GET','登录日志','/api/v1/sys/login-logs'],
+ ],
+ ['其他',
+  ['GET','AI对话列表','/api/v1/chats'],
+  ['GET','场景列表','/api/v1/scenes'],
+  ['GET','LLM列表','/api/v1/llm-configs'],
+  ['GET','质量报告','/api/v1/quality/report'],
+  ['POST','DSL校验','/api/v1/reasoning/dsl-validate','{"expression":"$.attr(\"name\").contains(\"test\")"}'],
+ ],
+];
+var H=[];
+
+// 渲染预设下拉
+(function(){
+  var s='<option value="">-- 选择接口 --</option>';
+  for(var g=0;g<PRE.length;g++){
+    s+='<optgroup label="'+PRE[g][0]+'">';
+    for(var i=1;i<PRE[g].length;i++){
+      var m=PRE[g][i][0],n=PRE[g][i][1];
+      s+='<option value="'+g+','+(i-1)+'">'+m+' '+n+'</option>';
+    }
+  }
+  document.getElementById('pre').innerHTML=s;
+})();
+
+// 选择预设 → 填 method色+url+body
+document.getElementById('pre').addEventListener('change',function(){
+  var v=this.value;if(!v)return;
+  var p=v.split(','),gid=parseInt(p[0]),idx=parseInt(p[1]);
+  var a=PRE[gid][idx+1];
+  var mt=document.getElementById('mt');
+  _method=a[0]; mt.textContent=a[0]; mt.className='mt-'+a[0];
+  document.getElementById('u').value=a[2];
+  document.getElementById('b').value=a[3]||'';
+  document.getElementById('br').style.display=(a[0]==='POST'||a[0]==='PUT')?'flex':'none';
+  this.value='';
+});
+
+// 发送
+document.getElementById('go').addEventListener('click',send);
+document.getElementById('u').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();send();}});
+
+async function send(){
+  var u=document.getElementById('u').value.trim();
+  if(!u)return;if(!u.startsWith('/'))u='/'+u;
+  var o={method:_method,headers:{}};
+  if(_method==='POST'||_method==='PUT'){o.headers['Content-Type']='application/json';o.body=document.getElementById('b').value.trim()||'{}';}
+  try{var t=window._ontol.getToken();if(t)o.headers['Authorization']='Bearer '+t;}catch(_){}
+  document.getElementById('st').textContent='请求中...';document.getElementById('rp').textContent='';
+  var t0=performance.now();
+  try{
+    var r=await fetch(u,o),ms=(performance.now()-t0).toFixed(0),txt=await r.text();
+    try{txt=JSON.stringify(JSON.parse(txt),null,2);}catch(_){}
+    document.getElementById('st').textContent=r.status+' '+r.statusText+' ('+ms+'ms)';
+    document.getElementById('rp').className='result'+(r.ok?' ok':' err');
+    document.getElementById('rp').textContent=txt;
+    H.unshift({m:_method,u:u,s:r.status,t:new Date().toLocaleTimeString()});
+    if(H.length>30)H.pop();rh();
+  }catch(e){document.getElementById('st').textContent=e.message;document.getElementById('rp').className='result err';document.getElementById('rp').textContent=e.message;}
+}
+
+function rh(){
+  document.getElementById('hy').innerHTML=H.map(function(h,i){
+    var c=h.s>=400?'#f87171':'#22c55e',mc='';
+    if(h.m==='GET')mc='g';else if(h.m==='POST')mc='p';else if(h.m==='PUT')mc='u';else mc='d';
+    return '<div class="hi" onclick="lh('+i+')"><b class="'+mc+'">'+h.m+'</b> '+escHtml(h.u)+' <span style="font-size:.65rem;color:'+c+'">'+h.s+'</span><span style="font-size:.62rem;margin-left:.5rem;color:var(--text-dim)">'+h.t+'</span></div>';
+  }).join('');
+}
+
+function lh(i){
+  var h=H[i];_method=h.m;
+  var mt=document.getElementById('mt');mt.textContent=h.m;mt.className='mt-'+h.m;
+  document.getElementById('u').value=h.u;
+  document.getElementById('br').style.display=(h.m==='POST'||h.m==='PUT')?'flex':'none';
+}
+</script>
+{% endblock %}

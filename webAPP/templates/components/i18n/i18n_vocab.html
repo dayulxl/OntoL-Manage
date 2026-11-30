@@ -1,0 +1,27 @@
+{# ═══════════════════════════════════════════════════════════════
+   i18n — 国际化词汇表加载器（Jinja2）
+
+   用法（页面模板中）：
+     {% include "components/i18n/i18n_vocab.html" %}
+
+     {{ i18n_static.save }}       → 页面静态数据
+     {{ i18n_node.M_ENTITY }}     → 节点数据转化
+     {{ i18n_edge.R_CONTAINS }}   → 关系数据转换
+
+   三类词汇：
+     ① 页面静态数据 — static_zh.html / static_en.html → i18n_static
+     ② 节点数据转化 — node_zh.html   / node_en.html   → i18n_node
+     ③ 关系数据转换 — edge_zh.html   / edge_en.html   → i18n_edge
+
+   扩展：在对应 *_zh.html / *_en.html 中添加词组即可
+#}
+
+{% if lang == 'en' %}
+    {% include "components/i18n/static_en.html" %}
+    {% include "components/i18n/node_en.html" %}
+    {% include "components/i18n/edge_en.html" %}
+{% else %}
+    {% include "components/i18n/static_zh.html" %}
+    {% include "components/i18n/node_zh.html" %}
+    {% include "components/i18n/edge_zh.html" %}
+{% endif %}

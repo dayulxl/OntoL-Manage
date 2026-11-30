@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 — OntoL</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+    <style>
+        :root {
+            --bg: #080c20;
+            --card-bg: rgba(10, 16, 40, 0.95);
+            --accent: #00d4ff;
+            --accent2: #7c3aed;
+            --text: #e2e8f0;
+            --text-dim: #64748b;
+            --border: rgba(0,212,255,0.1);
+            --input-bg: rgba(0,212,255,0.04);
+            --danger: #ef4444;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        /* 背景动效 */
+        .bg-grid {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none; z-index: 0;
+        }
+        .bg-glow {
+            position: fixed; width: 600px; height: 600px; border-radius: 50%;
+            filter: blur(120px); opacity: 0.12; pointer-events: none; z-index: 0;
+        }
+        .bg-glow.g1 { top: -200px; left: -200px; background: var(--accent); }
+        .bg-glow.g2 { bottom: -200px; right: -200px; background: var(--accent2); }
+
+        /* 登录卡片 */
+        .login-wrapper { position: relative; z-index: 1; width: 420px; max-width: 90vw; }
+        .login-header { text-align: center; margin-bottom: 2rem; }
+        .login-header .logo { font-size: 2rem; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+        .login-header .sub { font-size: 0.78rem; color: var(--text-dim); margin-top: 0.3rem; }
+
+        .login-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem 2rem 1.5rem;
+            backdrop-filter: blur(10px);
+        }
+
+        .form-group { margin-bottom: 1.2rem; }
+        .form-group label {
+            display: block; font-size: 0.75rem; color: var(--text-dim);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; font-weight: 600;
+        }
+        .form-group input {
+            width: 100%; padding: 0.65rem 0.9rem;
+            background: var(--input-bg); border: 1px solid var(--border); border-radius: 8px;
+            color: var(--text); font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+        }
+        .form-group input:focus { border-color: var(--accent); }
+        .form-group input::placeholder { color: rgba(100,116,139,0.5); }
+
+        .login-btn {
+            width: 100%; padding: 0.7rem; margin-top: 0.5rem;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border: none; border-radius: 8px; color: #fff; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; transition: opacity 0.2s; letter-spacing: 0.5px;
+        }
+        .login-btn:hover { opacity: 0.9; }
+        .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .login-msg {
+            text-align: center; margin-top: 1rem; min-height: 1.2rem;
+            font-size: 0.78rem; transition: color 0.2s;
+        }
+        .login-msg.error { color: var(--danger); }
+
+        .login-footer { text-align: center; margin-top: 1.5rem; font-size: 0.7rem; color: var(--text-dim); }
+        /* 版本号 + 发布日期：版本号一行，年月日一行 */
+        .login-version { display: block; margin-top: 0.25rem; font-size: 0.66rem; line-height: 1.35; letter-spacing: 0.3px; }
+    </style>
+</head>
+<body data-login-redirect="{{ safe_login_redirect | default('/') }}">
+    <div class="bg-grid"></div>
+    <div class="bg-glow g1"></div>
+    <div class="bg-glow g2"></div>
+
+    <div class="login-wrapper">
+        <div class="login-header">
+            <div class="logo">OntoL-Manage</div>
+            <p class="sub">智能服务平台 — 本体图谱推理引擎</p>
+        </div>
+        <div class="login-card">
+            <form id="loginForm" onsubmit="return false;">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="username" placeholder="请输入用户名" autocomplete="username" autofocus>
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="password" placeholder="请输入密码" autocomplete="current-password">
+                </div>
+                <button class="login-btn" id="loginBtn" onclick="doLogin()">登 录</button>
+                <div class="login-msg" id="loginMsg"></div>
+            </form>
+        </div>
+        <div class="login-footer">OntoL &copy; 2026<br><span class="login-version">{{ app_version }}<br>{{ app_version_date }}</span></div>
+    </div>
+
+    <script>
+    var _logging = false;
+
+    async function doLogin() {
+        if (_logging) return;
+        var user = document.getElementById('username').value.trim();
+        var pwd  = document.getElementById('password').value.trim();
+        var msg  = document.getElementById('loginMsg');
+        var btn  = document.getElementById('loginBtn');
+
+        if (!user) { showMsg('请输入用户名', 'error'); document.getElementById('username').focus(); return; }
+        if (!pwd)  { showMsg('请输入密码', 'error'); document.getElementById('password').focus(); return; }
+
+        _logging = true;
+        btn.disabled = true;
+        btn.textContent = '登录中...';
+        showMsg('', '');
+
+        try {
+            var res = await fetch('/api/v1/sys/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: user, password: pwd }),
+            });
+            var data = await res.json();
+            if (!res.ok) {
+                showMsg(data.detail || '登录失败', 'error');
+                _logging = false; btn.disabled = false; btn.textContent = '登 录';
+                return;
+            }
+            // 登录成功 — 存 token + user (API 返回 {code, data: {token, user}})
+            var inner = data.data || data;
+            localStorage.setItem('ontol_session', JSON.stringify({ token: inner.token || '', user: inner.user || {} }));
+            showMsg('登录成功，正在跳转...', '');
+            // 服务端已限制为站内路径；前端再次验证，防止模板调用方式改变时引入开放跳转。
+            var redirect = getSafeRedirect();
+            setTimeout(function () { window.location.href = redirect; }, 600);
+        } catch (e) {
+            showMsg('网络异常: ' + e.message, 'error');
+            _logging = false; btn.disabled = false; btn.textContent = '登 录';
+        }
+    }
+
+    function showMsg(text, cls) {
+        var msg = document.getElementById('loginMsg');
+        msg.textContent = text;
+        msg.className = 'login-msg ' + (cls || '');
+    }
+
+    function getSafeRedirect() {
+        var candidate = document.body.getAttribute('data-login-redirect') || '/';
+        try {
+            if (candidate.charAt(0) !== '/') return '/';
+            var target = new URL(candidate, window.location.origin);
+            return target.origin === window.location.origin
+                ? target.pathname + target.search + target.hash
+                : '/';
+        } catch (_) {
+            return '/';
+        }
+    }
+
+    // 回车提交
+    document.getElementById('password').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') doLogin();
+    });
+    document.getElementById('username').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') document.getElementById('password').focus();
+    });
+    </script>
+</body>
+</html>

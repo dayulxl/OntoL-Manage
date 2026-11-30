@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}个人中心 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.pr-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 2rem; display: flex; justify-content: center; }
+.pr-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; width: 480px; max-width: 100%; }
+.pr-card h2 { color: var(--accent); margin: 0 0 1.5rem 0; font-size: 1.1rem; }
+.pr-card .info-row { display: flex; justify-content: space-between; padding: 0.6rem 0; border-bottom: 1px solid rgba(0,212,255,0.06); font-size: 0.85rem; }
+.pr-card .info-row .lbl { color: var(--text-dim); text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.5px; }
+.pr-card .info-row .val { color: var(--text); }
+
+.pr-card .tech-line { height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.3; margin: 1.5rem 0; }
+
+.pr-card .form-group { margin-bottom: 0.8rem; }
+.pr-card .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.pr-card .form-group input { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.pr-card .form-group input:focus { border-color: var(--accent); }
+
+.pr-card .btn-save { width: 100%; padding: 0.5rem; background: var(--accent); color: #000; border: none; border-radius: 4px; font-weight: 600; font-size: 0.85rem; cursor: pointer; font-family: inherit; margin-top: 0.5rem; }
+.pr-card .btn-save:hover { opacity: 0.9; }
+.pr-card .msg { text-align: center; margin-top: 0.5rem; font-size: 0.78rem; min-height: 1.2rem; }
+.pr-card .msg.success { color: #22c55e; }
+.pr-card .msg.error { color: #ef4444; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pr-layout">
+  <div class="pr-card">
+    <h2>个人中心</h2>
+
+    <div class="info-row"><span class="lbl">用户ID</span><span class="val" id="prId">-</span></div>
+    <div class="info-row"><span class="lbl">用户名</span><span class="val" id="prName">-</span></div>
+    <div class="info-row"><span class="lbl">邮箱</span><span class="val" id="prEmail">-</span></div>
+    <div class="info-row"><span class="lbl">电话</span><span class="val" id="prPhone">-</span></div>
+    <div class="info-row"><span class="lbl">状态</span><span class="val" id="prStatus">-</span></div>
+    <div class="info-row"><span class="lbl">创建时间</span><span class="val" id="prCreateTime">-</span></div>
+
+    <div class="tech-line"></div>
+
+    <h3 style="color:var(--text);font-size:0.9rem;margin-bottom:0.8rem;">修改密码</h3>
+    <div class="form-group"><label>原密码</label><input type="password" id="prOldPwd" placeholder="请输入原密码"></div>
+    <div class="form-group"><label>新密码</label><input type="password" id="prNewPwd" placeholder="至少6位"></div>
+    <div class="form-group"><label>确认密码</label><input type="password" id="prNewPwd2" placeholder="再次输入新密码"></div>
+    <button class="btn-save" onclick="changePwd()">修改密码</button>
+    <div class="msg" id="prMsg"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg,level) {
+  var t = document.createElement('div');
+  t.style.cssText = 'position:fixed;top:16px;right:16px;padding:10px 18px;border-radius:6px;color:#fff;z-index:99999;font-size:0.9rem;';
+  t.style.background = level === 'error' ? '#ef4444' : '#22c55e';
+  t.textContent = msg; document.body.appendChild(t); setTimeout(function(){t.remove();},3000);
+}
+
+// 加载用户信息
+(function() {
+  try {
+    var user = window._ontol.getUser();
+    if (user) {
+      document.getElementById('prId').textContent = user.id || '-';
+      document.getElementById('prName').textContent = user.name || '-';
+      document.getElementById('prEmail').textContent = user.email || '-';
+      document.getElementById('prPhone').textContent = user.phone || '-';
+      document.getElementById('prStatus').textContent = user.status === '1' ? '启用' : '禁用';
+      document.getElementById('prCreateTime').textContent = (user.create_time || '').substring(0,16) || '-';
+    }
+  } catch(_) {}
+})();
+
+function changePwd() {
+  var old = document.getElementById('prOldPwd').value;
+  var n1 = document.getElementById('prNewPwd').value;
+  var n2 = document.getElementById('prNewPwd2').value;
+  var msg = document.getElementById('prMsg');
+  msg.textContent = ''; msg.className = 'msg';
+
+  if (!old) { msg.textContent = '请输入原密码'; msg.className = 'msg error'; return; }
+  if (n1.length < 6) { msg.textContent = '新密码至少6位'; msg.className = 'msg error'; return; }
+  if (n1 !== n2) { msg.textContent = '两次新密码不一致'; msg.className = 'msg error'; return; }
+
+  fetch('/api/v1/sys/auth/password', {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({old_password:old, new_password:n1})
+  }).then(function(r) {
+    if (!r.ok) return r.json().then(function(e) { throw new Error(e.detail || r.statusText); });
+    return r.json();
+  }).then(function() {
+    msg.textContent = '密码修改成功'; msg.className = 'msg success';
+    document.getElementById('prOldPwd').value = '';
+    document.getElementById('prNewPwd').value = '';
+    document.getElementById('prNewPwd2').value = '';
+  }).catch(function(e) {
+    msg.textContent = e.message; msg.className = 'msg error';
+  });
+}
+</script>
+{% endblock %}

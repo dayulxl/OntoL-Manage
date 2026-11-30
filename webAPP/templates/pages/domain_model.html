@@ -1,0 +1,526 @@
+{% extends "base.html" %}
+{% block title %}本体资产 — OntoL-Manage{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static-components', path='treeview/js-treeview.css') }}">
+<script src="{{ url_for('static-components', path='reactFlow/react.production.min.js') }}"></script>
+<script src="{{ url_for('static-components', path='reactFlow/react-dom.production.min.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static-components', path='reactFlow/reactflow.min.css') }}">
+<script src="{{ url_for('static-components', path='reactFlow/reactflow.min.js') }}"></script>
+<style>
+/* ============================================================
+   本体语义 — 左树 / 右详情 布局
+   ============================================================ */
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.ot-layout { display: flex; height: calc(100vh - 60px); position: relative; z-index: 1; }
+
+/* ============================================================
+   左侧面板 — js-treeview
+   ============================================================ */
+.ot-sidebar {
+    width: 300px; min-width: 300px;
+    background: var(--bg-deep);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+    backdrop-filter: blur(12px);
+}
+
+.ot-sidebar-header {
+    padding: 0.8rem 1rem 0.5rem;
+    border-bottom: 1px solid rgba(0, 212, 255, 0.08);
+    flex-shrink: 0;
+}
+.ot-sidebar-title {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text-dim); margin-bottom: 0.4rem; font-weight: 600;
+}
+
+/* 工具栏 */
+.sb-toolbar { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+.sb-toolbar .sb-btn, .ot-sidebar-title .sb-btn, .asset-actions .sb-btn {
+    font-size: 0.85rem; padding: 0.4rem 0.9rem;
+    border: 1px solid var(--border); border-radius: 4px;
+    background: rgba(0, 212, 255, 0.06); color: var(--text-dim);
+    cursor: pointer; transition: all 0.15s; font-family: inherit; white-space: nowrap;
+}
+.sb-toolbar .sb-btn:hover, .ot-sidebar-title .sb-btn:hover, .asset-actions .sb-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0, 212, 255, 0.12); }
+.sb-toolbar .sb-btn.accent, .ot-sidebar-title .sb-btn.accent, .asset-actions .sb-btn.accent { background: var(--border); border-color: var(--accent); color: var(--accent); }
+.sb-toolbar .sb-search {
+    background: rgba(0, 212, 255, 0.04); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 0.85rem;
+    padding: 0.4rem 0.7rem; width: 100%; outline: none; font-family: inherit;
+}
+.sb-toolbar .sb-search:focus { border-color: var(--accent); }
+.sb-toolbar .sb-search::placeholder { color: var(--text-dim); opacity: 0.5; }
+
+/* 树容器 */
+.sb-tree-wrap {
+    flex: 1; overflow-y: auto; overflow-x: auto; padding: 0.5rem 0.8rem;
+}
+.sb-tree-wrap::-webkit-scrollbar { width: 5px; height: 5px; }
+.sb-tree-wrap::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.12); border-radius: 3px; }
+
+/* ── js-treeview 树样式 ── */
+.sb-tree-wrap .tree-leaf { position: relative; padding: 0; }
+
+/* 层级引导线：每层子级左侧加竖线，强化父子视觉层次 */
+.sb-tree-wrap .tree-child-leaves {
+    display: block;
+    margin-left: 9px;
+    padding-left: 16px;
+    border-left: 1px solid rgba(0, 212, 255, 0.14);
+}
+.sb-tree-wrap .tree-child-leaves.hidden { display: none; }
+
+.sb-tree-wrap .tree-leaf-content {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 12px; margin: 2px 0; border-radius: 8px; cursor: pointer;
+    transition: background 0.12s, box-shadow 0.12s; user-select: none;
+}
+.sb-tree-wrap .tree-leaf-content:hover { background: rgba(0, 212, 255, 0.08); }
+.sb-tree-wrap .tree-leaf-content.selected {
+    background: rgba(0, 212, 255, 0.14);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* 折叠/展开按钮 → 三角 chevron（隐藏原生 +/− 文本） */
+.sb-tree-wrap .tree-expando {
+    position: relative;
+    width: 18px; height: 18px; min-width: 18px;
+    border-radius: 4px; cursor: pointer; flex-shrink: 0;
+    color: transparent; font-size: 0; line-height: 18px; text-align: center;
+    transition: background 0.12s;
+}
+.sb-tree-wrap .tree-expando::before {
+    content: '';
+    position: absolute; left: 50%; top: 50%;
+    width: 0; height: 0;
+    border-left: 5px solid var(--text-dim);
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    transform: translate(-42%, -50%);
+    transition: transform 0.15s, border-color 0.12s;
+}
+.sb-tree-wrap .tree-expando.expanded::before { transform: translate(-50%, -50%) rotate(90deg); }
+.sb-tree-wrap .tree-expando:hover { background: rgba(0, 212, 255, 0.15); }
+.sb-tree-wrap .tree-expando:hover::before { border-left-color: var(--accent); }
+.sb-tree-wrap .tree-expando.hidden { visibility: hidden; }
+
+.sb-tree-wrap .tree-leaf-text {
+    cursor: pointer; font-size: 0.95rem; color: var(--text); line-height: 1.5;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sb-tree-wrap .tree-leaf-text:hover { color: var(--accent); }
+
+/* 节点徽标 */
+.sb-tree-wrap .leaf-badges { display: flex; gap: 0.4rem; margin-left: auto; flex-shrink: 0; }
+.sb-tree-wrap .leaf-badge {
+    font-size: 0.7rem; padding: 0.2rem 0.65rem; border-radius: 999px; line-height: 1.5;
+    border: 1px solid var(--border); color: var(--text-dim); white-space: nowrap;
+}
+.sb-tree-wrap .leaf-badge.type  { border-color: rgba(0,212,255,0.25); color: var(--accent); }
+.sb-tree-wrap .leaf-badge.count { border-color: rgba(124,58,237,0.25); color: #a78bfa; }
+
+/* 选中状态 */
+.sb-tree-wrap .tree-leaf-content.selected .tree-leaf-text { color: var(--accent); }
+
+/* 状态信息 */
+.ot-sidebar-footer {
+    padding: 0.5rem 1rem; border-top: 1px solid rgba(0, 212, 255, 0.08);
+    font-size: 0.68rem; color: var(--text-dim); flex-shrink: 0;
+    display: flex; align-items: center; gap: 0.5rem;
+}
+.ot-status-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,0.5); }
+.ot-status-dot.offline { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,0.5); }
+
+/* ============================================================
+   右侧面板 — 详情
+   ============================================================ */
+.ot-main {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: min(420px, 42vw); overflow-y: auto; padding: 1.5rem;
+    background: var(--bg-deep); border-left: 1px solid var(--border);
+    transform: translateX(100%); transition: transform 0.2s ease;
+    z-index: 10;
+}
+.ot-workspace.inspector-open .ot-main { transform: translateX(0); }
+.ot-main::-webkit-scrollbar { width: 6px; }
+.ot-main::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.12); border-radius: 3px; }
+
+.ot-workspace { flex: 1; min-width: 0; position: relative; overflow: hidden; background: var(--bg-mid); }
+.ot-graph-pane { height: 100%; min-width: 0; display: flex; flex-direction: column; }
+.ot-graph-header {
+    height: 52px; padding: 0 1rem; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    border-bottom: 1px solid var(--border); background: var(--bg-layout);
+}
+.ot-graph-title { display: flex; align-items: baseline; gap: 0.55rem; min-width: 0; }
+.ot-graph-title strong { color: var(--text-hard); font-size: 0.94rem; }
+.ot-graph-title span { color: var(--text-dim); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ot-graph-actions { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+.ot-graph-actions .btn { font-size: 0.74rem; padding: 0.34rem 0.62rem; }
+.ot-graph-canvas { flex: 1; min-height: 0; position: relative; }
+.ot-inspector-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    min-height: 34px; margin: -0.1rem -0.1rem 1rem; padding: 0 0 0.7rem;
+    border-bottom: 1px solid var(--border); color: var(--text-dim); font-size: 0.72rem;
+}
+.ot-inspector-close {
+    border: 0; background: transparent; color: var(--text-dim); cursor: pointer;
+    font-size: 1rem; line-height: 1; padding: 0.25rem;
+}
+
+/* ReactFlow star graph */
+.ot-graph-canvas .react-flow__node { background: transparent; border: 0; padding: 0; color: var(--text); }
+.ot-graph-canvas .react-flow__controls { box-shadow: none; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.ot-graph-canvas .react-flow__controls-button { background: var(--bg-layout); border-color: var(--border); fill: var(--text-dim); }
+.ot-graph-canvas .react-flow__controls-button:hover { background: var(--bg-input); }
+.ot-graph-canvas .react-flow__edge-text { fill: var(--text-dim); font-size: 10px; }
+.dm-graph-node {
+    width: 154px; min-height: 68px; padding: 0.62rem 0.7rem; box-sizing: border-box;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--bg-layout);
+    color: var(--text); cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.dm-graph-node:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 5px 16px rgba(0,0,0,0.22); }
+.dm-graph-node.focus { width: 184px; min-height: 88px; border-color: var(--accent); background: var(--bg-card); box-shadow: 0 0 0 3px rgba(0,212,255,0.08); }
+.dm-graph-node.template { border-color: rgba(124,58,237,0.62); }
+.dm-graph-node.attribute { border-color: rgba(245,158,11,0.58); }
+.dm-graph-node.feature { border-color: rgba(34,197,94,0.58); }
+.dm-graph-node.unbound { border-style: dashed; }
+.dm-graph-kicker { color: var(--text-dim); font-size: 0.62rem; line-height: 1.2; margin-bottom: 0.28rem; }
+.dm-graph-node.focus .dm-graph-kicker { color: var(--accent); }
+.dm-graph-name { color: var(--text-hard); font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-graph-meta { color: var(--text-dim); font-size: 0.68rem; margin-top: 0.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-handle { opacity: 0; width: 2px !important; height: 2px !important; border: 0 !important; background: transparent !important; }
+
+.ot-empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100%; text-align: center; color: var(--text-dim);
+}
+.ot-empty .icon { font-size: 4rem; margin-bottom: 1.5rem; opacity: 0.35; animation: float 3s ease-in-out infinite; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.ot-empty h2 { color: #fff; font-size: 1.3rem; margin-bottom: 0.5rem; }
+.ot-empty p { max-width: 360px; font-size: 0.85rem; line-height: 1.7; }
+.ot-empty .hotkeys { display: flex; gap: 1.2rem; margin-top: 1.5rem; font-size: 0.75rem; }
+.ot-empty .hotkey { display: flex; align-items: center; gap: 0.3rem; color: var(--text-dim); }
+.ot-empty .hotkey kbd { background: rgba(0,212,255,0.08); border: 1px solid var(--border); border-radius: 3px; padding: 0.1rem 0.4rem; font-size: 0.7rem; color: var(--accent); font-family: inherit; }
+
+.ot-detail-header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+.ot-detail-header .breadcrumb { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem; }
+.ot-detail-header .breadcrumb span { color: var(--accent); }
+.ot-detail-header h1 { font-size: 1.8rem; margin-bottom: 0.4rem; }
+.ot-detail-header .desc { color: var(--text-dim); font-size: 0.9rem; line-height: 1.6; }
+.ot-detail-header .meta-tags { display: flex; gap: 0.5rem; margin-top: 0.8rem; flex-wrap: wrap; }
+.ot-tag { padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.72rem; border: 1px solid var(--border); color: var(--text-dim); background: rgba(0,212,255,0.04); }
+
+.ot-section { margin-bottom: 2rem; }
+.ot-section h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; margin-bottom: 1rem; color: var(--text); }
+.ot-section h3 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--primary-glow); }
+.ot-system-fields summary { cursor: pointer; color: var(--text); font-size: 1rem; font-weight: 600; margin-bottom: 0; }
+.ot-system-fields summary::marker { color: var(--accent); }
+.ot-system-fields[open] summary { margin-bottom: 1rem; }
+.ot-system-fields summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ot-feature-attr-form:not([hidden]) { display: grid; gap: .65rem; margin-bottom: 1rem; padding: .85rem; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-card); }
+.ot-feature-attr-form label { display: grid; gap: .25rem; color: var(--text-dim); font-size: .75rem; }
+.ot-feature-attr-form input, .ot-feature-attr-form select, .ot-feature-attr-form textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-input); color: var(--text); font: inherit; }
+.ot-feature-attr-form .ot-feature-attr-check { display: flex; align-items: center; gap: .4rem; }
+.ot-feature-attr-check input { width: auto; }
+.ot-feature-attr-actions { display: flex; gap: .5rem; }
+.ot-feature-attr-form [hidden], [data-feature-field-error][hidden] { display: none; }
+.ot-attr-card-meta .ot-attr-default strong, .ot-attr-card-meta .ot-attr-default code { white-space: normal; overflow-wrap: anywhere; }
+
+.ot-prop-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.ot-prop-table th { text-align: left; padding: 0.5rem 0.7rem; background: rgba(0,212,255,0.05); color: var(--accent); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+.ot-prop-table td { padding: 0.5rem 0.7rem; border-bottom: 1px solid rgba(0,212,255,0.06); color: var(--text); font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace; font-size: 0.78rem; }
+.ot-prop-table tr:hover td { background: rgba(0,212,255,0.03); }
+.ot-prop-table tr.ot-attr-row { cursor: pointer; }
+.ot-prop-table tr.ot-attr-row:hover td { background: rgba(0,212,255,0.08); }
+
+/* 右侧检查器宽度有限，字段列表采用信息卡，避免九列表格挤压为竖排文字。 */
+.ot-attr-list { display:grid; gap:.5rem; }
+.ot-attr-select-all { display:flex; align-items:center; gap:.4rem; min-height:30px; padding:0 .1rem; color:var(--text-dim); font-size:.7rem; }
+.ot-attr-card { padding:.65rem .7rem; border:1px solid var(--border); border-radius:5px; background:var(--bg-card); cursor:pointer; transition:border-color .15s, background .15s; }
+.ot-attr-card:hover { border-color:color-mix(in srgb, var(--accent) 45%, var(--border)); background:var(--bg-input); }
+.ot-attr-card-head { display:flex; align-items:center; gap:.45rem; min-width:0; }
+.ot-attr-card-head code { min-width:0; overflow:hidden; color:var(--accent); font-size:.72rem; text-overflow:ellipsis; white-space:nowrap; }
+.ot-attr-card-name { min-width:0; overflow:hidden; color:var(--text); font-size:.82rem; font-weight:650; text-overflow:ellipsis; white-space:nowrap; }
+.ot-attr-card-kind { margin-left:auto; flex:0 0 auto; padding:.1rem .35rem; border:1px solid var(--border); border-radius:3px; color:var(--text-dim); font-size:.62rem; white-space:nowrap; }
+.ot-attr-card-meta { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.4rem .7rem; margin-top:.55rem; }
+.ot-attr-card-meta div { min-width:0; }
+.ot-attr-card-meta span { display:block; color:var(--text-dim); font-size:.61rem; }
+.ot-attr-card-meta strong,.ot-attr-card-meta code { display:block; overflow:hidden; margin-top:.1rem; color:var(--text); font-size:.71rem; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+.ot-attr-card-meta .ot-attr-default { grid-column:span 2; }
+.ot-attr-default[data-editable="true"] { color:var(--accent); cursor:pointer; }
+.ot-attr-card-actions { display:flex; gap:.35rem; margin-top:.6rem; }
+.ot-attr-card-actions button { min-width:28px; min-height:26px; padding:.15rem .38rem; font-size:.68rem; }
+@media (max-width: 680px) { .ot-attr-card-meta { grid-template-columns:1fr; } .ot-attr-card-meta .ot-attr-default { grid-column:span 1; } }
+
+.ot-actions { display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap; }
+.ot-actions .btn { font-size: 0.82rem; padding: 0.5rem 1rem; }
+.btn-accent { background: var(--border) !important; border-color: var(--accent) !important; color: var(--accent) !important; }
+.btn-accent:hover { background: rgba(0,212,255,0.28) !important; }
+
+.ot-loading { display: flex; align-items: center; justify-content: center; padding: 3rem; color: var(--text-dim); gap: 0.6rem; }
+.ot-spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ot-error { padding: 1rem; margin: 1rem 0; background: rgba(239,68,68,0.06); border: 1px solid rgba(239,68,68,0.2); border-radius: 6px; color: #f87171; font-size: 0.82rem; }
+
+/* 本体资产工作台：紧凑侧栏、横向资产链路与主题变量统一。 */
+.ot-layout { background: var(--bg-deep); }
+.ot-sidebar { width: 340px; min-width: 340px; background: var(--bg-sidebar); }
+.ot-sidebar-header { padding: .75rem; border-bottom-color: var(--border); }
+.ot-sidebar-title { color: var(--text); font-size: .82rem; letter-spacing: 0; text-transform: none; }
+.ot-sidebar-title small { display:block; margin-top:.15rem; color:var(--text-dim); font-size:.68rem; font-weight:400; }
+.asset-actions { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.35rem; margin-top:.6rem; }
+.asset-actions .sb-btn { width:100%; min-width:0; padding:.38rem .25rem; overflow:hidden; text-overflow:ellipsis; }
+.asset-actions .sb-btn:disabled { cursor:not-allowed; opacity:.48; }
+.asset-tree-summary { display:flex; gap:.35rem; padding:.55rem .75rem 0; }
+.asset-tree-summary span, .asset-metric { display:inline-flex; align-items:center; min-height:24px; padding:0 .5rem; border:1px solid var(--border); border-radius:4px; background:var(--bg-card); color:var(--text-dim); font-size:.68rem; white-space:nowrap; }
+.asset-tree-summary span strong, .asset-metric strong { margin-left:.25rem; color:var(--text); font-weight:600; }
+.sb-toolbar { padding-top:.55rem; }
+.sb-toolbar .sb-btn { min-width:30px; padding:.34rem .48rem; }
+.sb-toolbar .sb-search { border-radius:4px; padding:.42rem .6rem; }
+.sb-tree-wrap { padding:.45rem .6rem; }
+.sb-tree-wrap .tree-leaf-content { gap:.45rem; padding:.5rem .55rem; margin:1px 0; border-radius:4px; border:1px solid transparent; }
+.sb-tree-wrap .tree-leaf-content.selected { background:color-mix(in srgb, var(--accent) 12%, transparent); border-color:color-mix(in srgb, var(--accent) 40%, transparent); box-shadow:inset 2px 0 0 var(--accent); }
+.sb-tree-wrap .tree-leaf-text { font-size:.78rem; }
+.sb-tree-wrap .leaf-badge { padding:.08rem .35rem; border-radius:3px; font-size:.6rem; }
+.ot-graph-header { height:64px; padding:0 .9rem; background:var(--bg-toolbar); }
+.ot-graph-title { align-items:center; gap:.7rem; }
+.ot-graph-title strong { font-size:.9rem; }
+.ot-graph-title .asset-crumb { color:var(--text-dim); font-size:.7rem; }
+.ot-graph-title .asset-crumb b { color:var(--text); font-weight:600; }
+.ot-graph-metrics { display:flex; gap:.35rem; min-width:0; overflow:auto; padding:.1rem 0; }
+.ot-graph-actions .btn { min-height:30px; padding:.3rem .55rem; }
+.ot-graph-actions .btn.is-active { border-color:var(--accent); color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); }
+.ot-graph-canvas { background-image:radial-gradient(color-mix(in srgb, var(--accent) 15%, transparent) 1px, transparent 1px); background-size:18px 18px; }
+.dm-graph-node { width:208px; min-height:58px; padding:.55rem .65rem; border-radius:4px; background:var(--bg-layout); box-shadow:none; }
+.dm-graph-node.focus { width:224px; min-height:88px; border-width:2px; background:var(--bg-card); }
+.dm-graph-node.attribute { border-color:color-mix(in srgb, var(--accent) 60%, var(--border)); }
+.dm-graph-node.data-type { border-color:rgba(245,158,11,.66); }
+.dm-graph-node.constraint { border-color:rgba(168,85,247,.62); }
+.dm-graph-node.feature { border-color:rgba(34,197,94,.62); }
+.dm-graph-node.tbox-concept { border-color:color-mix(in srgb, var(--accent) 70%, var(--border)); }
+.dm-graph-node.tbox-relation { border-color:rgba(168,85,247,.68); }
+.dm-graph-node.abox-entity { border-color:rgba(245,158,11,.7); }
+.dm-graph-kicker { font-size:.6rem; margin-bottom:.16rem; color:var(--text-dim); }
+.dm-graph-name { font-size:.8rem; color:var(--text-hard); }
+.dm-graph-meta { font-size:.65rem; margin-top:.16rem; }
+.ot-main { background:var(--bg-layout); }
+
+@media (max-width: 1180px) { .ot-sidebar { width:300px; min-width:300px; } .asset-tree-summary { display:none; } .ot-graph-metrics { display:none; } }
+
+/* 移动弹窗 */
+.ot-move-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); z-index: 300; display: none; align-items: center; justify-content: center; }
+.ot-move-overlay.open { display: flex; }
+.ot-move-box { background: var(--bg-mid); border: 1px solid var(--border); border-radius: 12px; padding: 1.8rem; width: 560px; max-width: 95vw; max-height: 80vh; display: flex; flex-direction: column; }
+.ot-move-box h4 { margin: 0 0 1rem; color: var(--accent); font-size: 1.05rem; }
+.ot-move-tree { flex: 1; overflow-y: auto; max-height: 55vh; padding: 0.5rem; }
+.ot-move-tree .mtree-item { padding: 0.45rem 0.6rem; cursor: pointer; border-radius: 4px; font-size: 0.9rem; color: var(--text); transition: all 0.12s; display: flex; align-items: center; gap: 0.4rem; }
+.ot-move-tree .mtree-item:hover { background: rgba(0,212,255,0.08); }
+.ot-move-tree .mtree-item.selected { background: rgba(0,212,255,0.14); color: var(--accent); }
+.ot-move-tree .mtree-item.current { opacity: 0.4; cursor: not-allowed; }
+.ot-move-tree .mtree-item.lvl0 { margin-left: 0; }
+.ot-move-tree .mtree-item.lvl1 { margin-left: 1.2rem; }
+.ot-move-tree .mtree-item.lvl2 { margin-left: 2.4rem; }
+.ot-move-tree .mtree-item.lvl3 { margin-left: 3.6rem; }
+.ot-move-box .btn-row { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+.ot-move-box .btn-row .btn { font-size: 0.9rem; padding: 0.5rem 1.2rem; }
+
+/* 左侧“编辑”按钮专用：沿用现有居中弹框容器，仅调整为领域模型编辑表单。 */
+#domainEditOverlay .domain-edit-modal { width: 880px; max-width: calc(100vw - 3rem); max-height: calc(100vh - 3rem); padding: 2.4rem 2.7rem; background: #f4f8fe; border-color: #d5e0ef; border-radius: 18px; color: #16233a; }
+#domainEditOverlay .domain-edit-modal h4 { color: #2563eb; font-size: 1.35rem; }
+#domainEditOverlay .domain-edit-modal label { display: block; margin: 0.95rem 0 0.38rem; color: #18253a; font-size: 1rem; font-weight: 600; }
+#domainEditOverlay .domain-edit-modal input,
+#domainEditOverlay .domain-edit-modal select { box-sizing: border-box; min-height: 3.45rem; margin-bottom: 0 !important; padding: 0.65rem 1rem; border: 1px solid #cbd7e6; border-radius: 8px; background: #fff; color: #16233a; font-size: 1rem; }
+#domainEditOverlay .domain-edit-modal .btn-row { margin-top: 2rem; padding-top: 1.2rem; border-top-color: #cbd7e6; }
+#domainEditOverlay .domain-edit-modal .btn-row .btn { min-width: 6.5rem; padding: 0.7rem 1.25rem; font-size: 1rem; }
+#featureFieldsOverlay .feature-edit-modal { width: 880px; max-width: calc(100vw - 3rem); padding: 2.4rem 2.7rem; background: #f4f8fe; border-color: #d5e0ef; border-radius: 18px; color: #16233a; }
+#featureFieldsOverlay .feature-edit-modal h4 { color: #2563eb; font-size: 1.35rem; }
+#featureFieldsOverlay .feature-edit-modal label { color: #18253a !important; font-weight: 600; }
+#featureFieldsOverlay .feature-edit-modal input,
+#featureFieldsOverlay .feature-edit-modal select { box-sizing: border-box; border-color: #cbd7e6; background: #fff; color: #16233a; }
+#featureFieldsOverlay .feature-edit-basic { border-bottom-color: #cbd7e6 !important; }
+#featureFieldsOverlay .feature-edit-modal .btn-row { margin-top: 1.25rem; padding-top: 1.2rem; border-top-color: #cbd7e6; }
+#featureFieldsOverlay .feature-edit-modal .btn-row .btn { min-width: 6.5rem; padding: 0.7rem 1.25rem; font-size: 1rem; }
+#domainEditOverlay .domain-edit-assets { margin-top: 2rem; padding-top: 1.35rem; border-top: 1px solid #cbd7e6; }
+#domainEditOverlay .domain-edit-field-toolbar { margin-bottom: 1.15rem; }
+#domainEditOverlay .ot-section h3 { color: #16233a; }
+#domainEditOverlay .ot-section h3 .dot { background: #2563eb; box-shadow: none; }
+#domainEditOverlay .ot-attr-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+#domainEditOverlay .ot-attr-select-all { color: #64748b; }
+#domainEditOverlay .ot-section h3 .ot-attr-select-all { display: inline-flex; align-items: center; gap: 0.35rem; min-height: auto; margin-left: 0.35rem; padding: 0; font-size: 0.72rem; font-weight: 400; line-height: 1; white-space: nowrap; }
+#domainEditOverlay .ot-section h3 .ot-attr-select-all input[type="checkbox"] { box-sizing: border-box; flex: 0 0 16px; width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0 !important; padding: 0 !important; }
+#domainEditOverlay .ot-attr-card { border-color: #cbd7e6; background: #fff; }
+#domainEditOverlay .ot-attr-card:hover { border-color: #60a5fa; background: #f8fbff; }
+#domainEditOverlay .ot-attr-card-head code { color: #2563eb; }
+#domainEditOverlay .ot-attr-card-name,
+#domainEditOverlay .ot-attr-card-meta strong,
+#domainEditOverlay .ot-attr-card-meta code { color: #16233a; }
+#domainEditOverlay .ot-attr-card-kind { border-color: #cbd7e6; color: #64748b; }
+#domainEditOverlay .ot-attr-card-meta { gap: 0.45rem 0.8rem; }
+#domainEditOverlay .ot-attr-card-meta div { display: flex; align-items: baseline; gap: 0.4rem; }
+#domainEditOverlay .ot-attr-card-meta span,
+#domainEditOverlay .ot-attr-default[data-editable="true"] { color: #64748b; }
+#domainEditOverlay .ot-attr-card-meta span { display: inline; flex: 0 0 auto; }
+#domainEditOverlay .ot-attr-card-meta strong,
+#domainEditOverlay .ot-attr-card-meta code { display: inline; margin-top: 0; }
+#domainEditOverlay .ot-attr-card-meta .ot-attr-default { grid-column: auto; }
+#domainEditOverlay .domain-edit-feature-list { color: #64748b; }
+#domainEditOverlay .domain-edit-feature-list [style*="color:var(--text)"] { color: #16233a !important; }
+#domainEditOverlay .domain-edit-feature-list [style*="color:var(--text-dim)"] { color: #64748b !important; }
+#domainEditOverlay .domain-edit-feature-list [style*="color:var(--accent)"] { color: #2563eb !important; }
+#domainEditOverlay .domain-edit-feature-list [style*="border:1px solid var(--border)"] { border-color: #cbd7e6 !important; background: #fff; }
+#domainEditOverlay #domainAttrCreateOverlay { z-index: 1; }
+#domainEditOverlay .domain-attr-create-modal { width: 680px; }
+#domainEditOverlay #domainAttrDetailOverlay { z-index: 1; }
+#domainEditOverlay .domain-attr-detail-modal { width: 620px; }
+#domainEditOverlay .domain-attr-detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; padding-bottom: 1rem; border-bottom: 1px solid #cbd7e6; }
+#domainEditOverlay .domain-attr-detail-title code { color: #2563eb; font-size: 0.8rem; }
+#domainEditOverlay .domain-attr-detail-title strong { color: #16233a; font-size: 1rem; }
+#domainEditOverlay .domain-attr-detail-title span { margin-left: auto; padding: 0.12rem 0.4rem; border: 1px solid #cbd7e6; border-radius: 4px; color: #64748b; font-size: 0.72rem; }
+#domainEditOverlay .domain-attr-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+#domainEditOverlay .domain-attr-detail-item { min-width: 0; padding: 0.65rem 0.75rem; border: 1px solid #cbd7e6; border-radius: 6px; background: #fff; }
+#domainEditOverlay .domain-attr-detail-item span { display: block; color: #64748b; font-size: 0.72rem; }
+#domainEditOverlay .domain-attr-detail-item strong { display: block; margin-top: 0.25rem; overflow: hidden; color: #16233a; font-size: 0.88rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#domainEditOverlay .domain-attr-create-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+#domainEditOverlay .domain-attr-create-grid.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#domainEditOverlay .domain-edit-assets-head { display: flex; align-items: center; gap: 0.7rem; margin: 0 0 0.9rem; color: #16233a; font-size: 1.1rem; }
+#domainEditOverlay .domain-edit-assets-head .btn { margin-left: auto; min-width: auto; padding: 0.35rem 0.8rem; font-size: 0.82rem; }
+#domainEditOverlay .domain-edit-field-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem; }
+#domainEditOverlay .domain-edit-field-card,
+#domainEditOverlay .domain-edit-feature-card { border: 1px solid #cbd7e6; border-radius: 8px; background: #fff; padding: 0.8rem; }
+#domainEditOverlay .domain-edit-field-card-head { display: flex; align-items: center; gap: 0.45rem; }
+#domainEditOverlay .domain-edit-field-card code,
+#domainEditOverlay .domain-edit-feature-card code { color: #2563eb; font-size: 0.78rem; }
+#domainEditOverlay .domain-edit-kind { margin-left: auto; border: 1px solid #cbd7e6; border-radius: 4px; padding: 0.1rem 0.35rem; color: #64748b; font-size: 0.72rem; }
+#domainEditOverlay .domain-edit-field-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1rem; margin-top: 0.7rem; color: #64748b; font-size: 0.78rem; }
+#domainEditOverlay .domain-edit-field-meta strong { display: block; margin-top: 0.15rem; color: #16233a; font-size: 0.88rem; }
+#domainEditOverlay .domain-edit-field-actions { display: flex; justify-content: flex-end; margin-top: 0.65rem; }
+#domainEditOverlay .domain-edit-field-actions button { min-height: auto; padding: 0.28rem 0.6rem; font-size: 0.76rem; }
+#domainEditOverlay .domain-edit-feature-list { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+#domainEditOverlay .domain-edit-feature-card { min-width: 190px; }
+
+@media (max-width: 680px) {
+    #domainEditOverlay .domain-edit-modal { max-width: calc(100vw - 1.5rem); padding: 1.25rem; }
+    #featureFieldsOverlay .feature-edit-modal { max-width: calc(100vw - 1.5rem); padding: 1.25rem; }
+    #domainEditOverlay .domain-attr-create-grid,
+    #domainEditOverlay .domain-attr-create-grid.two-columns,
+    #domainEditOverlay .domain-attr-detail-grid,
+    #domainEditOverlay .ot-attr-list { grid-template-columns: 1fr; }
+    #domainEditOverlay .ot-attr-card-meta { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 900px) {
+    .ot-sidebar { width: 260px; min-width: 260px; }
+    .ot-main { width: min(390px, 86vw); padding: 1.1rem; }
+    .ot-sidebar-title > div { gap: 0.1rem !important; }
+    .ot-sidebar-title .sb-btn { padding: 0.35rem 0.46rem; font-size: 0.72rem; }
+}
+@media (max-width: 680px) {
+    .ot-layout { height: auto; min-height: calc(100vh - 60px); flex-direction: column; }
+    .ot-sidebar { width: 100%; min-width: 0; height: 280px; }
+    .ot-workspace { min-height: 640px; }
+    .ot-graph-title span { display: none; }
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="ot-layout">
+
+    <!-- ================================================================
+         左侧 — js-treeview 本体树
+         ================================================================ -->
+    <aside class="ot-sidebar">
+        <div class="ot-sidebar-header">
+            <div class="ot-sidebar-title">本体资产<small>业务领域模型</small></div>
+            <div class="asset-actions">
+                <button class="sb-btn accent" onclick="downloadModelImportTemplate()" title="下载导入模板">📋 模板</button>
+                <button class="sb-btn accent" onclick="document.getElementById('importModelFile').click()" title="Excel批量导入模型">📥 导入</button>
+                <input type="file" id="importModelFile" accept=".xlsx,.xls" style="display:none;" onchange="importModelsFromExcel(this)" />
+                <button class="sb-btn accent" onclick="showCreateRootForm()">＋ 新建</button>
+                <button class="sb-btn accent" id="editSelectedAssetBtn" type="button" onclick="editSelectedTreeAsset()" disabled aria-disabled="true" title="请先从左侧树选择对象">✏ 编辑</button>
+            </div>
+            <div class="sb-toolbar">
+                <button class="sb-btn" onclick="treeView.expandAll()" title="全部展开">📂</button>
+                <button class="sb-btn" onclick="treeView.collapseAll()" title="全部折叠">📁</button>
+                <input class="sb-search" type="text" id="treeSearch" placeholder="搜索本体名称..."
+                       oninput="filterTreeNodes(this.value)" />
+            </div>
+        </div>
+        <div class="asset-tree-summary" aria-label="资产统计"><span>对象 <strong id="assetModelCount">—</strong></span><span>字段 <strong id="assetFieldCount">—</strong></span></div>
+        <div class="sb-tree-wrap" id="sidebarTree"></div>
+        <div class="ot-sidebar-footer">
+            <span class="ot-status-dot" id="graphDot"></span>
+            <span id="graphStatus">检查连接...</span>
+            <span style="margin-left:auto;" id="nodeCountSmall">—</span>
+        </div>
+    </aside>
+
+    <section class="ot-workspace" id="domainWorkspace">
+        <div class="ot-graph-pane">
+            <div class="ot-graph-header">
+                <div class="ot-graph-title">
+                    <div><div class="asset-crumb">本体资产 / <b>建模画布</b></div><strong id="domainGraphFocus">从左侧选择概念</strong></div>
+                    <div class="ot-graph-metrics" id="domainGraphMetrics" aria-label="当前资产统计"></div>
+                </div>
+                <div class="ot-graph-actions">
+                    <button class="btn" id="domainEntityGraphButton" type="button" onclick="showDomainEntityGraph()" aria-pressed="false" title="查看实体及其下游本体关系">实体关系图</button>
+                    <button class="btn" type="button" onclick="toggleDomainInspector()" title="查看当前概念详情">详情</button>
+                    <button class="btn btn-accent" type="button" onclick="refreshPublishedGraph()" title="重新读取实体与下游资产配置，刷新右侧发布图">刷新发布图</button>
+                    <button class="btn btn-accent" id="generateOntologyButton" type="button" onclick="generateOntology()" title="按当前领域模型与特征本体规范生成图数据库本体数据">生成本体</button>
+                </div>
+            </div>
+            <div class="ot-graph-canvas" id="domainGraphRoot"></div>
+        </div>
+        <main class="ot-main" id="mainPanel" aria-label="概念检查器">
+            <div class="ot-inspector-bar">
+                <span>概念检查器</span>
+                <button class="ot-inspector-close" type="button" onclick="closeDomainInspector()" aria-label="关闭概念检查器">×</button>
+            </div>
+            <div class="ot-empty" id="emptyState">
+                <div class="icon">◌</div>
+                <h2>选择概念</h2>
+                <p>从左侧分类树选择概念，右侧展示其本体关系图。</p>
+            </div>
+            <div id="detailContent" style="display:none;"></div>
+        </main>
+    </section>
+
+    <!-- ══════════ Excel 批量导入弹窗 ══════════ -->
+    <div class="ot-move-overlay" id="excelOverlay">
+        <div class="ot-move-box" style="width:600px;">
+            <h4>📥 Excel 批量管理字段</h4>
+            <p style="font-size:0.78rem;color:var(--text-dim);margin-bottom:0.8rem;">
+                当前模型: <b id="excelModelName">—</b><br>
+                操作说明: 下载模板 → 在Excel中编辑（新增/修改/删除） → 上传
+            </p>
+            <div style="display:flex;gap:0.5rem;margin-bottom:0.8rem;">
+                <button class="btn btn-accent" onclick="downloadExcelTemplate()" style="flex:1;">📥 下载模板</button>
+                <button class="btn" onclick="document.getElementById('excelFileInput').click()" style="flex:1;">📤 上传Excel</button>
+                <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none;" onchange="uploadExcelFile(this)" />
+            </div>
+            <div id="excelResult" style="display:none;padding:0.6rem;border-radius:6px;margin-bottom:0.5rem;font-size:0.78rem;"></div>
+            <div class="btn-row">
+                <button class="btn" onclick="closeExcelModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+
+{% block extra_scripts %}
+<script src="{{ url_for('static-components', path='treeview/js-treeview.js') }}"></script>
+<script>
+// 后端预加载的本体树数据 (js-treeview 格式)
+var ONTOLOGY_TREE_DATA = {{ ontology_tree_json | safe }};
+</script>
+<script src="/static/pages-js/domain_model.js?v={{ app_version }}-asset-workbench-37"></script>
+<script src="/static/pages-js/domain_model_graph.js?v={{ app_version }}-asset-workbench-12"></script>
+{% endblock %}

@@ -1,0 +1,49 @@
+<nav class="navbar">
+    <a href="/" class="brand">OntoL-Manage<span class="brand-meta">{{ app_version }}<br>{{ app_version_date }}</span></a>
+    <div class="nav-links" id="navLinks" role="navigation" aria-label="主导航"></div>
+    <span class="nav-utilities">
+        <span class="nav-project" id="navProject" style="display:none;">
+            <label for="navProjectSelect">切换项目</label>
+            <select id="navProjectSelect">
+                <option value="">选择项目...</option>
+            </select>
+        </span>
+        <span class="nav-item nav-user" id="navUser" style="display:none;">
+            <button type="button" id="navUserName" aria-controls="navUserDropdown" aria-expanded="false">用户</button>
+            <span class="dropdown nav-user-dropdown" id="navUserDropdown">
+                <a href="/profile">个人中心</a>
+                <button type="button" id="navThemeToggle">主题切换 <span id="navThemeLabel"></span></button>
+                <button type="button" id="navLogout">退出登录</button>
+            </span>
+        </span>
+    </span>
+</nav>
+<style>
+.brand-meta { display:block; font-size:.62rem; font-weight:400; line-height:1.25; color:var(--text-dim); letter-spacing:0; }
+.navbar { gap:1rem; height:auto; min-height:60px; }
+.navbar .brand { flex:0 0 auto; }
+.nav-utilities { display:flex; align-items:center; gap:.6rem; margin-left:auto; min-width:0; }
+.nav-user > button { border:0; background:transparent; color:var(--text-dim); font:inherit; cursor:pointer; white-space:nowrap; }
+.nav-links { position:static; display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; gap:.2rem .4rem; min-width:0; }
+.nav-links .nav-item { position:relative; display:inline-flex; align-items:center; }
+.navbar .nav-links a, .navbar .nav-links .nav-group-trigger { display:block; margin:0; padding:.35rem .25rem; background:none; border:0; color:var(--text-dim); font:inherit; font-size:1rem; white-space:nowrap; text-decoration:none; cursor:pointer; }
+.navbar .nav-links a:hover, .navbar .nav-links a:focus-visible, .navbar .nav-links .nav-group-trigger:hover, .navbar .nav-links .nav-group-trigger:focus-visible { color:var(--accent); }
+.navbar .nav-links a.active, .navbar .nav-links .nav-group-trigger.active { color:var(--accent); font-weight:600; }
+.nav-links .dropdown { display:none; position:absolute; top:100%; left:0; min-width:150px; padding:.35rem 0; background:var(--bg-modal); border:1px solid var(--border); border-radius:6px; z-index:1000; box-shadow:0 6px 18px rgba(0,0,0,.12); }
+.nav-links .nav-item:not(.hover-suppressed):hover .dropdown, .nav-links .nav-group-trigger[aria-expanded="true"] + .dropdown { display:flex; flex-direction:column; }
+.navbar .nav-links .dropdown a { padding:.45rem 1rem; white-space:nowrap; font-size:.9rem; }
+.navbar .nav-links .dropdown a:hover, .navbar .nav-links .dropdown a:focus-visible { background:var(--border); }
+.nav-project { display:inline-flex; align-items:center; gap:.35rem; }
+.nav-project label { font-size:.75rem; color:var(--text-dim); white-space:nowrap; }
+.nav-project select { padding:.25rem .5rem; border:1px solid var(--border); border-radius:4px; background:var(--bg-card); color:var(--text); font-size:.78rem; max-width:150px; cursor:pointer; }
+.navbar .nav-user { position:relative; display:inline-flex; align-items:center; }
+.navbar .nav-user .nav-user-dropdown { display:none; position:absolute; top:100%; right:0; min-width:150px; background:var(--bg-modal); border:1px solid var(--border); border-radius:4px; padding:.35rem 0; z-index:1000; flex-direction:column; }
+.navbar .nav-user > button[aria-expanded="true"] + .nav-user-dropdown { display:flex; }
+.navbar .nav-user .nav-user-dropdown a, .navbar .nav-user .nav-user-dropdown button { display:block; width:100%; margin:0; padding:.45rem 1rem; border:0; background:transparent; color:var(--text); text-align:left; font:inherit; font-size:.88rem; cursor:pointer; white-space:nowrap; }
+.navbar .nav-user .nav-user-dropdown a:hover, .navbar .nav-user .nav-user-dropdown button:hover { background:var(--border); color:var(--accent); }
+.navbar .nav-user .nav-user-dropdown #navLogout { color:#ef4444; }
+.navbar #navThemeLabel { font-size:.72rem; color:var(--text-dim); }
+@media (max-width:1600px) { .navbar { flex-wrap:wrap; } .nav-links { order:3; flex-basis:100%; } .nav-links .nav-item { flex-direction:column; align-items:flex-start; } .nav-links .dropdown { position:static; max-width:min(240px, calc(100vw - 1.5rem)); box-shadow:none; } .navbar .nav-links .dropdown a { white-space:normal; overflow-wrap:anywhere; } }
+@media (max-width:900px) { .navbar { padding:.5rem .75rem; gap:.5rem; } .navbar a.brand { font-size:.95rem; } .nav-utilities { margin-left:auto; } }
+@media (max-width:640px) { .nav-utilities { width:100%; justify-content:space-between; } .nav-project select { max-width:130px; } .nav-links { order:4; } }
+</style>

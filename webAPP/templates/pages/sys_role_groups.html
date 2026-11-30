@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}角色组管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.sg-layout { min-height: calc(100vh - 60px); background: var(--bg-deep); padding: 1.5rem 2rem; }
+.sg-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1rem; background: rgba(0,212,255,0.03); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 1rem; }
+.sg-toolbar input, .sg-toolbar select { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; outline: none; font-family: inherit; }
+.sg-toolbar input:focus, .sg-toolbar select:focus { border-color: var(--accent); }
+.sg-toolbar .spacer { flex: 1; }
+.sg-toolbar .btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; cursor: pointer; border: 1px solid var(--accent); border-radius: 4px; background: rgba(0,212,255,0.08); color: var(--accent); font-family: inherit; }
+.sg-toolbar .btn:hover { background: rgba(0,212,255,0.18); }
+.sg-toolbar .btn-add { background: var(--border); color: #fff; }
+
+.sg-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.sg-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.sg-table th { text-align: left; padding: 0.55rem 0.7rem; background: rgba(0,212,255,0.06); color: var(--accent); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.sg-table td { padding: 0.45rem 0.7rem; border-bottom: 1px solid rgba(0,212,255,0.06); color: var(--text); font-size: 0.78rem; white-space: nowrap; }
+.sg-table tr:hover td { background: rgba(0,212,255,0.03); }
+.sg-table .btn-sm { padding: 0.15rem 0.45rem; font-size: 0.7rem; border-radius: 3px; cursor: pointer; border: 1px solid var(--border); background: rgba(0,212,255,0.06); color: var(--text); font-family: inherit; margin: 0 2px; }
+.sg-table .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.sg-table .btn-sm.danger:hover { border-color: #ef4444; color: #ef4444; }
+.sg-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 10px; font-size: 0.68rem; font-weight: 600; }
+.sg-badge.active { background: rgba(34,197,94,0.12); color: #22c55e; }
+.sg-badge.disabled { background: rgba(239,68,68,0.12); color: #ef4444; }
+.sg-badge.sys { background: rgba(124,58,237,0.1); color: #a78bfa; }
+
+.sg-pager { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.8rem; font-size: 0.78rem; color: var(--text-dim); }
+.sg-pager button { padding: 0.3rem 0.7rem; border: 1px solid var(--border); border-radius: 4px; background: rgba(0,212,255,0.04); color: var(--text); cursor: pointer; font-size: 0.75rem; font-family: inherit; }
+.sg-pager button:hover { border-color: var(--accent); color: var(--accent); }
+.sg-pager button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.sg-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.sg-modal-overlay.open { display: flex; }
+.sg-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 560px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.sg-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.sg-modal .form-group { margin-bottom: 0.8rem; }
+.sg-modal .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.sg-modal .form-group input, .sg-modal .form-group select, .sg-modal .form-group textarea { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.sg-modal .form-group textarea { resize: vertical; min-height: 50px; }
+.sg-modal .form-group input:focus, .sg-modal .form-group select:focus { border-color: var(--accent); }
+.sg-modal .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.sg-modal .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sg-modal .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.sg-chk-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 0.4rem; }
+.sg-chk-list label { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0; font-size: 0.78rem; cursor: pointer; color: var(--text); }
+.sg-chk-list label:hover { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sg-layout">
+  <div class="sg-toolbar">
+    <input type="text" id="sgSearch" placeholder="搜索角色组名..." style="width:200px;" onkeydown="if(event.key==='Enter')doSearch()">
+    <button class="btn btn-add" onclick="showForm()">+ 新增角色组</button>
+    <span class="spacer"></span>
+    <span id="sgTotal" style="font-size:0.75rem;color:var(--text-dim);"></span>
+  </div>
+
+  <div class="sg-table-wrap">
+    <table class="sg-table">
+      <thead><tr>
+        <th>名称</th><th>编码</th><th>描述</th><th>状态</th><th>系统</th><th style="width:160px;">操作</th>
+      </tr></thead>
+      <tbody id="sgTbody"></tbody>
+    </table>
+  </div>
+  <div class="sg-pager" id="sgPager"></div>
+</div>
+
+<!-- 编辑弹窗 -->
+<div class="sg-modal-overlay" id="sgFormOverlay">
+  <div class="sg-modal">
+    <h3 id="sgFormTitle">新增角色组</h3>
+    <input type="hidden" id="sgFormId">
+    <div class="form-group"><label>名称</label><input type="text" id="sgName"></div>
+    <div class="form-group"><label>编码</label><input type="text" id="sgCode" placeholder="如 management"></div>
+    <div class="form-group"><label>描述</label><textarea id="sgDesc"></textarea></div>
+    <div class="form-group"><label>状态</label><select id="sgStatus"><option value="1">启用</option><option value="0">禁用</option></select></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('sgFormOverlay')">取消</button>
+      <button class="btn-save" onclick="saveForm()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 分配角色弹窗 -->
+<div class="sg-modal-overlay" id="sgRoleOverlay">
+  <div class="sg-modal">
+    <h3>分配角色 — <span id="sgRoleGroupName"></span></h3>
+    <input type="hidden" id="sgRoleGroupId">
+    <div class="sg-chk-list" id="sgRoleChkList"></div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('sgRoleOverlay')">取消</button>
+      <button class="btn-save" onclick="saveRoles()">保存</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/sys/sys.js"></script>
+<script>
+var _page = 1, _pageSize = 20, _keyword = '';
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function apiGet(url) { return fetch(url,{headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPost(url,body) { return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiPut(url,body) { return fetch(url,{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+Sys.Auth.getToken()},body:JSON.stringify(body)}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function apiDel(url) { return fetch(url,{method:'DELETE',headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}).then(function(r){if(!r.ok)return r.json().then(function(e){throw new Error(e.detail||r.statusText)});return r.json();}); }
+function toast(msg,level) { Sys.Util.toast(msg,level); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function doSearch() { _keyword = document.getElementById('sgSearch').value.trim(); _page = 1; loadData(); }
+
+function loadData() {
+  apiGet('/api/v1/sys/role-groups?page=0&page_size=500').then(function(res) {
+    var d = res.data || res, rows = d.rows || [];
+    if (_keyword) rows = rows.filter(function(r){ return (r.name||'').toLowerCase().indexOf(_keyword)>=0 || (r.code||'').toLowerCase().indexOf(_keyword)>=0; });
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var g = rows[i];
+      html += '<tr><td>' + escHtml(g.name) + '</td><td><code style="font-size:0.72rem;">' + escHtml(g.code) + '</code></td>';
+      html += '<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">' + escHtml(g.description) + '</td>';
+      html += '<td><span class="sg-badge ' + (g.status === '1' ? 'active' : 'disabled') + '">' + (g.status === '1' ? '启用' : '禁用') + '</span></td>';
+      html += '<td>' + (g.is_system === '1' ? '<span class="sg-badge sys">系统</span>' : '') + '</td>';
+      html += '<td><button class="btn-sm" onclick="event.stopPropagation();showForm(\'' + escHtml(g.id) + '\')">编辑</button>';
+      html += '<button class="btn-sm" onclick="event.stopPropagation();showRoleModal(\'' + escHtml(g.id) + '\',\'' + escHtml(g.name) + '\')">角色</button>';
+      html += '<button class="btn-sm danger" onclick="event.stopPropagation();delItem(\'' + escHtml(g.id) + '\')">删除</button></td></tr>';
+    }
+    document.getElementById('sgTbody').innerHTML = html;
+    document.getElementById('sgTotal').textContent = '共 ' + rows.length + ' 条';
+    document.getElementById('sgPager').innerHTML = '';
+  }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function renderPager(total) {
+  var pages = Math.ceil(total / _pageSize) || 1;
+  var h = '<button ' + (_page <= 1 ? 'disabled' : '') + ' onclick="goPage(' + (_page - 1) + ')">上一页</button>';
+  h += '<span>' + _page + ' / ' + pages + '</span>';
+  h += '<button ' + (_page >= pages ? 'disabled' : '') + ' onclick="goPage(' + (_page + 1) + ')">下一页</button>';
+  document.getElementById('sgPager').innerHTML = h;
+}
+function goPage(p) { _page = p; loadData(); }
+
+function showForm(id) {
+  document.getElementById('sgFormId').value = id || '';
+  if (id) {
+    document.getElementById('sgFormTitle').textContent = '编辑角色组';
+    apiGet('/api/v1/sys/role-groups/' + id).then(function(res) {
+      var g = res.data || res;
+      document.getElementById('sgName').value = g.name || '';
+      document.getElementById('sgCode').value = g.code || '';
+      document.getElementById('sgDesc').value = g.description || '';
+      document.getElementById('sgStatus').value = g.status || '1';
+    });
+  } else {
+    document.getElementById('sgFormTitle').textContent = '新增角色组';
+    document.getElementById('sgName').value = '';
+    document.getElementById('sgCode').value = '';
+    document.getElementById('sgDesc').value = '';
+    document.getElementById('sgStatus').value = '1';
+  }
+  document.getElementById('sgFormOverlay').classList.add('open');
+}
+
+function saveForm() {
+  var id = document.getElementById('sgFormId').value;
+  var body = { name: document.getElementById('sgName').value.trim(), code: document.getElementById('sgCode').value.trim(), description: document.getElementById('sgDesc').value.trim(), status: document.getElementById('sgStatus').value };
+  if (!body.name) { toast('名称不能为空', 'error'); return; }
+  var p = id ? apiPut('/api/v1/sys/role-groups/' + id, body) : apiPost('/api/v1/sys/role-groups', body);
+  p.then(function() { closeModal('sgFormOverlay'); loadData(); toast('保存成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+function delItem(id) {
+  if (!confirm('确认删除？')) return;
+  apiDel('/api/v1/sys/role-groups/' + id).then(function() { loadData(); toast('删除成功', 'success'); }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+// --- 角色分配 ---
+function showRoleModal(groupId, groupName) {
+  document.getElementById('sgRoleGroupId').value = groupId;
+  document.getElementById('sgRoleGroupName').textContent = groupName;
+  Promise.all([
+    apiGet('/api/v1/sys/roles/all'),
+    apiGet('/api/v1/sys/role-groups/' + groupId + '/roles')
+  ]).then(function(results) {
+    var allRoles = (results[0].data || results[0]) || [];
+    var boundRoles = (results[1].data || results[1]) || [];
+    var boundIds = {};
+    for (var i = 0; i < boundRoles.length; i++) { boundIds[boundRoles[i].id] = true; }
+    var html = '';
+    for (var j = 0; j < allRoles.length; j++) {
+      var r = allRoles[j];
+      html += '<label><input type="checkbox" value="' + escHtml(r.id) + '" ' + (boundIds[r.id] ? 'checked' : '') + '> ' + escHtml(r.name) + ' (' + escHtml(r.code) + ')</label>';
+    }
+    document.getElementById('sgRoleChkList').innerHTML = html;
+    document.getElementById('sgRoleOverlay').classList.add('open');
+  });
+}
+
+function saveRoles() {
+  var groupId = document.getElementById('sgRoleGroupId').value;
+  var checks = document.querySelectorAll('#sgRoleChkList input:checked');
+  var ids = [];
+  for (var i = 0; i < checks.length; i++) ids.push(checks[i].value);
+  apiPost('/api/v1/sys/role-groups/' + groupId + '/roles', {role_ids: ids}).then(function() {
+    closeModal('sgRoleOverlay'); toast('角色分配成功', 'success');
+  }).catch(function(e) { toast(e.message, 'error'); });
+}
+
+document.querySelectorAll('.sg-modal-overlay').forEach(function(ov) {
+  ov.addEventListener('click', function(e) { if (e.target === ov) ov.classList.remove('open'); });
+});
+loadData();
+</script>
+{% endblock %}

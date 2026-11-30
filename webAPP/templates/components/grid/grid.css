@@ -1,0 +1,71 @@
+/**
+ * Grid.js — 通用列表主题（黑夜/白天双模，CSS 变量驱动）
+ * ======================================================
+ * 依赖: Grid.js (gridjs.umd.js), base.html CSS 变量
+ * 用法: <link rel="stylesheet" href="/static/components/grid/grid.css?v={{ app_version }}">
+ *
+ * 所有颜色通过 CSS 变量控制，无需页内硬编码。
+ * 变量定义见 webAPP/static/css/main.css (黑夜) + main-light.css (白天)
+ */
+
+/* ── 全局变量可选覆盖 ── */
+:root {
+    --grid-bg: var(--bg-card, #fff);
+    --grid-td-bg: transparent;
+    --grid-input-bg: var(--bg-input, #f9fafb);
+    --grid-hover-bg: var(--bg-mid, rgba(128,128,128,0.04));
+}
+
+/* ── 复位 main.css 全局 button {padding:0.6rem 1.4rem} 对 Grid.js 内部按钮的污染 ── */
+.gridjs button {
+    padding: 0; border: none; border-radius: 0;
+    box-shadow: none; min-height: auto;
+    font-family: inherit; color: inherit;
+}
+/* 分页按钮恢复自身样式（覆盖上面的 reset padding） */
+.gridjs .gridjs-pagination .gridjs-pages button {
+    background: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text); font-family: inherit; font-size: 0.75rem;
+    padding: 0.3rem 0.6rem; cursor: pointer; border-radius: 4px;
+}
+.gridjs .gridjs-wrapper { border: 1px solid var(--border); background: var(--bg-card); box-shadow: none; border-radius: 8px; }
+.gridjs .gridjs-container { color: var(--text); }
+.gridjs .gridjs-table { width: 100%; }
+
+/* ── 表头 ── */
+.gridjs .gridjs-th {
+    background: var(--bg-input); color: var(--accent);
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border); padding: 0.55rem 0.7rem;
+}
+.gridjs .gridjs-th-content { color: var(--accent); }
+.gridjs .gridjs-th-sort { color: var(--text-dim); }
+.gridjs .gridjs-th-sort:hover,
+.gridjs .gridjs-th-sort:focus { background-color: var(--bg-mid); }
+
+/* ── 表体 ── */
+.gridjs .gridjs-tbody,
+.gridjs .gridjs-td,
+.gridjs td.gridjs-td { background-color: transparent; }
+.gridjs .gridjs-td { color: var(--text); padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border); font-size: 0.8rem; vertical-align: middle; }
+.gridjs .gridjs-tr:hover .gridjs-td { background: var(--bg-mid); }
+.gridjs .gridjs-tr-selected td { background-color: rgba(0,212,255,0.08); }
+
+/* ── 搜索 ── */
+.gridjs .gridjs-search input { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.78rem; }
+.gridjs .gridjs-search input:focus { border-color: var(--accent); }
+
+/* ── 头部/底部 ── */
+.gridjs .gridjs-head { background: var(--bg-input); }
+.gridjs .gridjs-footer { background: transparent; border-top: 1px solid var(--border); }
+.gridjs .gridjs-loading-bar { background-color: var(--bg-card); }
+
+/* ── 分页 ── */
+.gridjs .gridjs-pagination { color: var(--text-dim); }
+.gridjs .gridjs-pagination .gridjs-pages button:hover { border-color: var(--accent); color: var(--accent); }
+.gridjs .gridjs-pagination .gridjs-pages button.gridjs-currentPage {
+    background: var(--accent); color: #000;
+    border-color: var(--accent); font-weight: 600;
+}
+.gridjs .gridjs-pagination .gridjs-pages button:disabled { opacity: 0.3; cursor: not-allowed; }
+.gridjs .gridjs-summary { color: var(--text-dim); font-size: 0.72rem; }

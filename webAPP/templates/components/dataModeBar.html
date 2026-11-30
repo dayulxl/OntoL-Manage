@@ -1,0 +1,6 @@
+<!-- 数据模式切换栏 — 三页面通用 -->
+<span id="dataModeGroup" style="display:inline-flex;gap:0;">
+    <button class="data-mode-btn" data-mode="all" onclick="switchDataMode('all')" title="全量数据（含原始+副本）">📊 全量</button>
+    <button class="data-mode-btn active" data-mode="base" onclick="switchDataMode('base')" title="仅原始数据（无 copy_version）">📄 原始</button>
+    <button class="data-mode-btn" data-mode="copy" onclick="switchDataMode('copy')" title="仅副本数据（有 copy_version）">📋 副本</button>
+</span>

@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}用户管理 — OntoL{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="/static/components/grid/grid.css?v={{ app_version }}">
+<style>
+.container { max-width: none !important; margin: 0 !important; padding: 0 !important; }
+footer { display: none; }
+
+.su-page { min-height: calc(100vh - 60px); background: var(--bg-deep); }
+
+/* ── 工具栏 ── */
+.su-toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; padding: 0.8rem 1.2rem; background: var(--bg-input); border-bottom: 1px solid var(--border); }
+.su-toolbar input, .su-toolbar select { background: var(--bg-input); border: 1px solid var(--border); color: var(--text); padding: 0.45rem 0.65rem; border-radius: 4px; font-size: 0.82rem; outline: none; font-family: inherit; }
+.su-toolbar input:focus, .su-toolbar select:focus { border-color: var(--accent); }
+.su-toolbar .spacer { flex: 1; }
+.su-btn { font-size: 0.82rem; padding: 0.45rem 0.85rem; cursor: pointer; border-radius: 4px; font-family: inherit; transition: all 0.15s; }
+.su-btn.primary { background: var(--accent); color: #000; font-weight: 600; border: none; }
+.su-btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+.su-btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Grid.js 表格 ── */
+.su-grid-wrap { padding: 0 1.2rem 1.2rem; }
+
+/* ── 标签 ── */
+.su-badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 10px; font-size: 0.72rem; font-weight: 600; }
+.su-badge.on { background: rgba(34,197,94,0.12); color: #22c55e; }
+.su-badge.off { background: rgba(239,68,68,0.12); color: #ef4444; }
+
+/* ── 操作按钮 ── */
+.su-btn-sm { padding: 0.25rem 0.55rem; font-size: 0.74rem; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: rgba(0,212,255,0.06); color: var(--text); font-family: inherit; margin: 0 2px; white-space: nowrap; }
+.su-btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+.su-btn-sm.danger { border-color: rgba(239,68,68,0.3); color: #f87171; }
+.su-btn-sm.danger:hover { border-color: #ef4444; color: #ef4444; background: rgba(239,68,68,0.1); }
+
+/* ── 弹窗 ── */
+.su-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 200; }
+.su-modal-overlay.open { display: flex; }
+.su-modal { background: var(--bg-modal); border: 1px solid var(--accent); border-radius: 12px; padding: 1.8rem; width: 560px; max-width: 92vw; max-height: 85vh; overflow-y: auto; position: relative; }
+.su-modal h3 { color: var(--accent); margin: 0 0 1rem 0; font-size: 1rem; }
+.form-group { margin-bottom: 0.8rem; }
+.form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-group input, .form-group select { width: 100%; padding: 0.45rem 0.6rem; background: var(--bg-input); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 0.82rem; outline: none; font-family: inherit; box-sizing: border-box; }
+.form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+.form-group input.input-error { border-color: #ef4444; }
+.form-group .field-err { font-size: 0.68rem; color: #ef4444; margin-top: 0.15rem; display: none; }
+.form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1.2rem; }
+.form-actions button { padding: 0.4rem 1rem; border-radius: 4px; font-size: 0.78rem; cursor: pointer; font-family: inherit; }
+.form-actions .btn-save { background: var(--accent); color: #000; border: none; font-weight: 600; }
+.form-actions .btn-save:disabled { opacity: 0.4; cursor: not-allowed; }
+.form-actions .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.su-chk-list { max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 0.4rem; }
+.su-chk-list label { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0; font-size: 0.78rem; cursor: pointer; color: var(--text); }
+.su-chk-list label:hover { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="su-page">
+  <div class="su-toolbar">
+    <input type="text" id="suSearch" placeholder="搜索用户名 / 编码 / 邮箱..." style="width:240px;" onkeyup="doSearch()">
+    <button class="su-btn primary" onclick="openCreate()">+ 新增用户</button>
+    <span class="spacer"></span>
+    <span style="font-size:0.75rem;color:var(--text-dim);" id="suTotal">共 0 条</span>
+  </div>
+  <div class="su-grid-wrap" id="grid-table"></div>
+
+  <!-- 编辑弹窗 -->
+  <div class="su-modal-overlay" id="suFormOverlay">
+    <div class="su-modal">
+      <h3 id="suFormTitle">新增用户</h3>
+      <div class="form-group"><label>用户名 <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="suFormName" placeholder="用户名"><div class="field-err" id="suErrName"></div></div>
+      <div class="form-group"><label>编码</label><input type="text" id="suFormCode" placeholder="用户编码"></div>
+      <div class="form-group"><label>密码 <small style="color:var(--text-dim);" id="suPwdHint">(创建时填写)</small></label>
+        <input type="password" id="suFormPwd" placeholder="密码"><div class="field-err" id="suErrPwd"></div></div>
+      <div class="form-group"><label>邮箱 <span style="color:#ef4444;">*</span></label>
+        <input type="email" id="suFormEmail" placeholder="邮箱"><div class="field-err" id="suErrEmail"></div></div>
+      <div class="form-group"><label>电话</label><input type="text" id="suFormPhone" placeholder="电话"></div>
+      <div class="form-group"><label>语言</label><select id="suFormLang"><option value="zh_CN">中文</option><option value="en_US">English</option></select></div>
+      <div class="form-group"><label>状态</label><select id="suFormStatus"><option value="1">启用</option><option value="0">禁用</option></select></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('suFormOverlay')">取消</button>
+        <button class="btn-save" id="suFormSaveBtn" onclick="saveUser()">保存</button></div>
+    </div>
+  </div>
+
+  <!-- 分配角色弹窗 -->
+  <div class="su-modal-overlay" id="suRoleOverlay">
+    <div class="su-modal"><h3 id="suRoleTitle">分配角色</h3>
+      <div class="su-chk-list" id="suRoleChkList"></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('suRoleOverlay')">取消</button>
+        <button class="btn-save" id="suRoleSaveBtn" onclick="saveRoleAssign()">保存</button></div>
+    </div>
+  </div>
+
+  <!-- 分配部门弹窗 -->
+  <div class="su-modal-overlay" id="suDeptOverlay">
+    <div class="su-modal"><h3 id="suDeptTitle">分配部门</h3>
+      <div class="form-group"><label>主部门</label><select id="suDeptPrimary"><option value="">-- 无 --</option></select></div>
+      <div class="su-chk-list" id="suDeptChkList"></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="closeModal('suDeptOverlay')">取消</button>
+        <button class="btn-save" id="suDeptSaveBtn" onclick="saveDeptAssign()">保存</button></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/components/grid/gridjs.umd.js"></script>
+<script src="/static/sys/sys.js"></script>
+<script>
+// ─── 状态 ───
+var _allRows = []; var _grid = null; var _formId = ''; var _formMode = 'create';
+var _roleTargetId = ''; var _deptTargetId = '';
+
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg,level) { Sys.Util.toast(msg,level); }
+function closeModal(id) { $('#' + id).removeClass('open'); }
+
+function apiGet(url) { return $.ajax({url:url,headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}); }
+function apiPost(url,body) { return $.ajax({url:url,method:'POST',contentType:'application/json',data:JSON.stringify(body),headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}); }
+function apiPut(url,body) { return $.ajax({url:url,method:'PUT',contentType:'application/json',data:JSON.stringify(body),headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}); }
+function apiDel(url) { return $.ajax({url:url,method:'DELETE',headers:{'Authorization':'Bearer '+Sys.Auth.getToken()}}); }
+
+// ─── 搜索 ───
+function doSearch() { renderGrid(); }
+
+// ─── 数据加载 ───
+function loadUsers(cb) {
+    apiGet('/api/v1/sys/users?page=0&page_size=200').done(function(res) {
+        _allRows = (res.data || {}).rows || []; renderGrid(); if (cb) cb();
+    }).fail(function(e) { toast(e.responseJSON?.detail || '加载失败', 'error'); });
+}
+
+// ─── Grid.js ───
+function renderGrid() {
+    var data = _allRows.slice();
+    var kw = ($('#suSearch').val()||'').toLowerCase();
+    if (kw) { data = $.grep(data, function(r) { return (r.name||'').toLowerCase().indexOf(kw)>=0 || (r.code||'').toLowerCase().indexOf(kw)>=0 || (r.email||'').toLowerCase().indexOf(kw)>=0; }); }
+    $('#suTotal').text('共 ' + data.length + ' 条');
+    var container = document.getElementById('grid-table');
+    container.innerHTML = '';
+    _grid = new gridjs.Grid({
+        columns: [
+            { id:'id', hidden: true },
+            { id:'name', name:'用户名', width:'130px' },
+            { id:'code', name:'编码', width:'100px' },
+            { id:'email', name:'邮箱' },
+            { id:'phone', name:'电话', width:'130px' },
+            { id:'lang', name:'语言', width:'80px', formatter:function(cell){ return (cell||'zh_CN')==='zh_CN'?'中文':'EN'; } },
+            { id:'status', name:'状态', width:'80px', formatter:function(cell){ return gridjs.html(cell==='1'?'<span class="su-badge on">启用</span>':'<span class="su-badge off">禁用</span>'); } },
+            { id:'create_time', name:'创建时间', width:'110px', formatter:function(cell){ return escHtml((cell||'').substring(0,10)); } },
+            { id:'actions', name:'操作', width:'280px', formatter:function(_cell,row){
+                var uid = row.cells[0].data;
+                var nm = escHtml((row.cells[1].data||'').replace(/'/g,"\\'"));
+                return gridjs.html('<button class="su-btn-sm" onclick="openEdit(\''+uid+'\')">编辑</button>'
+                    + '<button class="su-btn-sm" onclick="openRoles(\''+uid+'\',\''+nm+'\')">角色</button>'
+                    + '<button class="su-btn-sm" onclick="openDepts(\''+uid+'\',\''+nm+'\')">部门</button>'
+                    + '<button class="su-btn-sm" onclick="resetPwd(\''+uid+'\',\''+nm+'\')">重置密码</button>'
+                    + '<button class="su-btn-sm danger" onclick="delUser(\''+uid+'\')">删除</button>');
+            }}
+        ], data: data, search: false, sort: false, pagination: false
+    });
+    _grid.render(container);
+}
+
+// ─── 用户表单 ───
+function openCreate() { _formMode='create'; _formId=''; $('#suFormTitle').text('新增用户'); $('#suFormName,#suFormCode,#suFormPwd,#suFormEmail,#suFormPhone').val(''); $('#suFormLang').val('zh_CN'); $('#suFormStatus').val('1'); $('#suPwdHint').text('(创建时填写)'); hideFieldErrs(); $('#suFormOverlay').addClass('open'); }
+
+function openEdit(id) {
+    _formMode='edit'; _formId=id; $('#suFormTitle').text('编辑用户'); $('#suPwdHint').text('(留空不修改)');
+    apiGet('/api/v1/sys/users/'+id).done(function(res){ var u=res.data||res;
+        $('#suFormName').val(u.name||''); $('#suFormCode').val(u.code||''); $('#suFormPwd').val('');
+        $('#suFormEmail').val(u.email||''); $('#suFormPhone').val(u.phone||''); $('#suFormLang').val(u.lang||'zh_CN'); $('#suFormStatus').val(u.status||'1');
+        hideFieldErrs(); $('#suFormOverlay').addClass('open');
+    });
+}
+
+function hideFieldErrs() { $('#suErrName,#suErrPwd,#suErrEmail').hide().text(''); }
+
+function validateField(field,val) {
+    var msg='';
+    if (field==='name'&&!val) msg='用户名不能为空';
+    if (field==='email'){ if(!val) msg='邮箱不能为空'; else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) msg='邮箱格式不正确'; }
+    if (field==='password'){ if(_formMode==='create'&&!val) msg='密码不能为空'; else if(val&&val.length<6) msg='密码至少6位'; }
+    $('#suErr'+field.charAt(0).toUpperCase()+field.slice(1)).text(msg).toggle(!!msg);
+    return !msg;
+}
+
+function saveUser() {
+    var name=$('#suFormName').val().trim(), email=$('#suFormEmail').val().trim(), pwd=$('#suFormPwd').val();
+    var ok=true; if(!validateField('name',name)) ok=false; if(!validateField('email',email)) ok=false; if(!validateField('password',pwd)) ok=false; if(!ok) return;
+    var body={name:name,code:$('#suFormCode').val().trim(),email:email,phone:$('#suFormPhone').val().trim(),lang:$('#suFormLang').val(),status:$('#suFormStatus').val()};
+    if(pwd) body.password=pwd;
+    var req=_formId ? apiPut('/api/v1/sys/users/'+_formId,body) : apiPost('/api/v1/sys/users',body);
+    req.done(function(){ closeModal('suFormOverlay'); loadUsers(); toast('保存成功','success'); }).fail(function(e){ toast(e.responseJSON?.detail||'保存失败','error'); });
+}
+
+function delUser(id) { if(!confirm('确认删除该用户？')) return; apiDel('/api/v1/sys/users/'+id).done(function(){ loadUsers(); toast('删除成功','success'); }).fail(function(e){ toast(e.responseJSON?.detail||'删除失败','error'); }); }
+
+function resetPwd(id,name) { var pwd=prompt('为「'+name+'」设置新密码（至少6位）:'); if(!pwd) return; if(pwd.length<6){ toast('密码至少6位','error'); return; } apiPut('/api/v1/sys/users/'+id+'/password',{password:pwd}).done(function(){ toast('密码重置成功','success'); }).fail(function(e){ toast(e.responseJSON?.detail||'重置失败','error'); }); }
+
+// ─── 角色分配 ───
+function openRoles(userId,userName) {
+    _roleTargetId=userId; $('#suRoleTitle').text('分配角色 — '+userName);
+    $.when(apiGet('/api/v1/sys/roles/all'), apiGet('/api/v1/sys/users/'+userId+'/roles')).done(function(allR,curR){
+        var roles=allR[0]; if(!$.isArray(roles)) roles=(roles.data)||[];
+        var cur=curR[0]; if(!$.isArray(cur)) cur=(cur.data)||[];
+        var curMap={}; $.each(cur,function(i,v){ curMap[v.id]=true; });
+        var html=''; $.each(roles,function(i,r){ html+='<label><input type="checkbox" value="'+r.id+'" '+(curMap[r.id]?'checked':'')+'> '+escHtml(r.name+' ('+r.code+')')+'</label>'; });
+        $('#suRoleChkList').html(html); $('#suRoleOverlay').addClass('open');
+    }).fail(function(e){ toast(e.responseJSON?.detail||'加载失败','error'); });
+}
+function saveRoleAssign() {
+    var ids=[]; $('#suRoleChkList input:checked').each(function(){ ids.push(this.value); });
+    apiPost('/api/v1/sys/users/'+_roleTargetId+'/roles',{role_ids:ids}).done(function(){ closeModal('suRoleOverlay'); toast('角色分配成功','success'); }).fail(function(e){ toast(e.responseJSON?.detail||'分配失败','error'); });
+}
+
+// ─── 部门分配 ───
+function openDepts(userId,userName) {
+    _deptTargetId=userId; $('#suDeptTitle').text('分配部门 — '+userName); $('#suDeptPrimary').empty().append('<option value="">-- 无 --</option>');
+    $.when(apiGet('/api/v1/sys/depts/all'), apiGet('/api/v1/sys/users/'+userId+'/depts')).done(function(allD,curD){
+        var depts=allD[0]; if(!$.isArray(depts)) depts=(depts.data)||[];
+        var cur=curD[0]; if(!$.isArray(cur)) cur=(cur.data)||[];
+        var curMap={}, primary=''; $.each(cur,function(i,v){ curMap[v.id]=true; if(v.is_primary==='1') primary=v.id; });
+        var html=''; $.each(depts,function(i,d){ html+='<label><input type="checkbox" value="'+d.id+'" '+(curMap[d.id]?'checked':'')+'> '+escHtml(d.name)+'</label>'; });
+        $.each(depts,function(i,d){ $('#suDeptPrimary').append('<option value="'+d.id+'">'+escHtml(d.name)+'</option>'); });
+        $('#suDeptPrimary').val(primary); $('#suDeptChkList').html(html); $('#suDeptOverlay').addClass('open');
+    }).fail(function(e){ toast(e.responseJSON?.detail||'加载失败','error'); });
+}
+function saveDeptAssign() {
+    var ids=[]; $('#suDeptChkList input:checked').each(function(){ ids.push(this.value); });
+    apiPost('/api/v1/sys/users/'+_deptTargetId+'/depts',{dept_ids:ids,primary_dept_id:$('#suDeptPrimary').val()}).done(function(){ closeModal('suDeptOverlay'); toast('部门分配成功','success'); }).fail(function(e){ toast(e.responseJSON?.detail||'分配失败','error'); });
+}
+
+// ─── 弹窗遮罩关闭 ───
+$('.su-modal-overlay').on('click',function(e){ if(e.target===this) $(this).removeClass('open'); });
+
+// ─── 启动 ───
+$(function(){ loadUsers(); });
+</script>
+{% endblock %}

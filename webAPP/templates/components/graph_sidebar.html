@@ -1,0 +1,17 @@
+{# ── 通用图编辑器侧边栏 DOM ── #}
+{# 供 ontology.html / sandbox_wargame.html 共用              #}
+{# 样式沿用各页面已有的 .sidebar CSS，此处只补 header       #}
+{# JS 逻辑见 /static/js/graph_sidebar.js                   #}
+{# 调用: GraphSidebar.setTitle('节点详情'); openSidebar();  #}
+
+<style>
+.sidebar-header { flex-shrink: 0; padding: 1rem 1.2rem; border-bottom: 1px solid var(--border); background: var(--bg-layout); }
+.sidebar-header h3 { margin: 0; color: var(--accent); font-size: 1rem; }
+</style>
+
+<div id="sidebar" class="sidebar">
+    <button class="close-btn" onclick="closeSidebar()" style="position:absolute;top:0.6rem;right:0.8rem;">✕</button>
+    <div class="sidebar-header" id="sidebarHeader"><h3 id="sidebarTitle"></h3></div>
+    <div class="sidebar-body" id="sidebarBody"></div>
+    <div class="sidebar-footer" id="sidebarFooter"></div>
+</div>
